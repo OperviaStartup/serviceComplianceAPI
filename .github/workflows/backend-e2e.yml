@@ -98,6 +98,8 @@ jobs:
             test-class: com.api.servicecompliance.ComplianceDecisionIntegrationTests
           - flow: compliance-timeline
             test-class: com.api.servicecompliance.ComplianceTimelineIntegrationTests
+          - flow: supervisor-alerts
+            test-class: com.api.servicecompliance.SupervisorAlertIntegrationTests
           - flow: corrective-actions
             test-class: com.api.servicecompliance.CorrectiveActionIntegrationTests
           - flow: corrective-attention

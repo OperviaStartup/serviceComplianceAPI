@@ -88,6 +88,10 @@ La aplicación usa las siguientes variables (según `application.properties` y `
 | `JWT_EXPIRATION_MS` | Expiración del token de acceso en milisegundos (30 minutos por defecto) | `1800000` |
 | `BOOTSTRAP_SUPERVISOR_EMAIL` | Email del supervisor inicial | `supervisor@empresa.com` |
 | `BOOTSTRAP_SUPERVISOR_PASSWORD` | Contraseña del supervisor inicial | `cambiar-en-entorno-real` |
+| `ALERT_GENERATION_ENABLED` | Habilita el escáner durable de alertas | `true` |
+| `ALERT_GENERATION_DELAY_MS` | Intervalo entre escaneos | `30000` |
+| `ALERT_DELIVERY_ENABLED` | Habilita la entrega de emails de alertas | `true` |
+| `ALERT_DELIVERY_DELAY_MS` | Intervalo del outbox de emails | `30000` |
 
 ## Configuración de base de datos local
 
@@ -169,6 +173,8 @@ independiente mediante [backend-e2e.yml](.github/workflows/backend-e2e.yml). Con
 
 El flujo de creación y consulta de acciones correctivas está documentado en
 [Corrective actions](docs/compliance/corrective-actions.md).
+La configuración, deduplicación y recuperación de alertas está documentada en
+[Supervisor alerts](docs/reporting/supervisor-alerts.md).
 
 Linux/macOS:
 
