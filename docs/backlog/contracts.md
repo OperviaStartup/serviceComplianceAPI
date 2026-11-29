@@ -223,7 +223,21 @@ The remaining schedule syntax, content allowlist, report performance target, and
     with a mandatory reason and expected version. Only the current assignee or a scoped supervisor
     may list submissions or download evidence. Direct endpoint replay supports offline recovery;
     the BE-US-08 batch contract is unchanged.
-16. **Timeline.** Define event ownership, type/payload evolution, stable ID, cursor, and equal-timestamp tie-breaker. Affected: `BE-US-14`.
+16. **Timeline.** Approved for `BE-US-14`: active scoped `SUPERVISOR` accounts read
+    `GET /api/v1/compliance-cases/{caseId}/timeline`; unknown or out-of-company/site cases return
+    `404`. The obligation is a case summary because historical obligation creation actor/time was
+    not persisted. Timeline events are derived from immutable source records instead of copied to
+    a second event table. They cover execution start/submission (or legacy record), evidence,
+    exceptions, Compliance Results, observation revisions, corrective-action assignment,
+    attention submissions, returns, and verification.
+
+    Every event has a deterministic ID, event type, schema version, actor, authoritative source
+    timestamp, permitted resource references, and versioned attributes. Persisted actors are used
+    directly; legacy rows without one use `LEGACY_UNKNOWN` and never infer a user. Storage keys,
+    tokens, and private content are excluded. A `REPEATABLE_READ` query orders ascending by
+    timestamp, lexicographic event type, and lexicographic event ID. A case- and actor-bound opaque
+    keyset cursor retains the first page's `asOf`, with pages of at most 100 events; new events
+    require a fresh navigation. Affected: `BE-US-14`.
 17. **Alerts.** Define recipient resolution, channels, rule configuration, occurrence identity, deduplication, delivery retry, and escalation. Affected: `BE-US-16`, `23`.
 18. **Reports.** Define export format, cutoff/timezone, consistent snapshot, asynchronous job retention, download authorization, size limit, and performance target. Affected: `BE-US-15`.
 
@@ -251,7 +265,7 @@ Executions and evidence derive their tenant and site boundary from the owning ob
 ## Approval record
 
 - Decision owner: User direction in this conversation.
-- Approval date and revision: 2026-11-05 through 2026-11-27; decisions 1–6, the BE-US-01 and
+- Approval date and revision: 2026-11-05 through 2026-11-29; decisions 1–6, the BE-US-01 and
   BE-US-05 portions of decision 8, and the BE-US-05 portion of decision 9,
   including 30-minute access JWTs, seven-day rotating refresh tokens, Resend invitations, DNI
   login, Stripe-backed seat rules, inclusive Lima plan dates, seven-day plan-creation
@@ -260,9 +274,11 @@ Executions and evidence derive their tenant and site boundary from the owning ob
   BE-US-07 exception refinement approved on 2026-11-17, and the BE-US-08 offline synchronization
   contract approved on 2026-11-21, and the BE-US-09 operational-status contract approved on
   2026-11-22, the BE-US-10 frozen-review contract approved on 2026-11-23, and the BE-US-13
-  observation contract approved on 2026-11-27.
+  observation contract approved on 2026-11-27, and the BE-US-14 timeline contract approved on
+  2026-11-29.
 - Approved references: User approval for `BE-US-17`, `BE-US-20`, `BE-US-01`, `BE-US-05`,
   `BE-US-06`, `BE-US-07`, `BE-US-08`, `BE-US-09`, `BE-US-10`, `BE-US-11`, `BE-US-12`,
-  `BE-US-13`, and `BE-US-21`; decision 7 and the remaining portions of decisions 9 and 16–18
+  `BE-US-13`, `BE-US-14`, and `BE-US-21`; decision 7 and the remaining portions of decisions 9,
+  17, and 18
   remain pending.
 - First implementation gate: `BE-US-17` is merged into `develop`; `BE-US-20` may proceed on `feature/be-us-20-user-management` against the approved local Stripe entitlement contract.

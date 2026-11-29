@@ -14,6 +14,7 @@ El flujo de Compliance Management continúa con la
 [revisión consistente](docs/compliance/review.md) y el
 [registro versionado de resultados](docs/compliance/decision.md). El feedback posterior queda en
 [observaciones del cliente](docs/compliance/client-observations.md) sin reescribir decisiones previas.
+El [timeline del caso](docs/compliance/timeline.md) reúne esas fuentes con paginación estable.
 
 ## Tecnologías
 
