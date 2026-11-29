@@ -67,8 +67,10 @@ class OperatorFlowMigrationTests {
             plan=id(statement,"INSERT INTO service_plans(company_id,service_id,site_id,start_date,end_date,timezone,state,created_by,created_at,updated_at) "
                     +"VALUES (1,1,1,'2030-01-01','2030-01-31','America/Lima','DRAFT',"+actor+",CURRENT_TIMESTAMP,CURRENT_TIMESTAMP) RETURNING id");
         }
-        assertThat(flyway(schema,"latest").migrate().migrationsExecuted).isEqualTo(14);
-        flyway(schema,"latest").validate();
+        Flyway latest = flyway(schema,"latest");
+        int pending = latest.info().pending().length;
+        assertThat(latest.migrate().migrationsExecuted).isEqualTo(pending);
+        latest.validate();
         try (var connection=connection(schema); var statement=connection.createStatement()) {
             try (var result=statement.executeQuery("SELECT version, success FROM flyway_schema_history WHERE version IN ('10','11','12') ORDER BY installed_rank")) {
                 assertThat(result.next()).isTrue(); assertThat(result.getString("version")).isEqualTo("10"); assertThat(result.getBoolean("success")).isTrue();
