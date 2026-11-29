@@ -96,6 +96,8 @@ jobs:
             test-class: com.api.servicecompliance.ComplianceDecisionIntegrationTests
           - flow: client-observations
             test-class: com.api.servicecompliance.ComplianceDecisionIntegrationTests
+          - flow: compliance-timeline
+            test-class: com.api.servicecompliance.ComplianceTimelineIntegrationTests
           - flow: corrective-actions
             test-class: com.api.servicecompliance.CorrectiveActionIntegrationTests
           - flow: corrective-attention
