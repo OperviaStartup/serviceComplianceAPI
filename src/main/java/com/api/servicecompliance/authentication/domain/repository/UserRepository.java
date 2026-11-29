@@ -3,6 +3,8 @@ package com.api.servicecompliance.authentication.domain.repository;
 import com.api.servicecompliance.authentication.domain.model.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.Optional;
+import java.util.List;
+import com.api.servicecompliance.shared.domain.Role;
 import org.springframework.data.jpa.repository.Lock;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Query;
@@ -14,6 +16,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByEmailIgnoreCase(String email);
     boolean existsByDocumentNumber(String documentNumber);
     long countByCompanyIdAndActiveTrue(Long companyId);
+    List<User> findByCompanyIdAndSiteIdAndRoleAndActiveTrueOrderById(
+            Long companyId, Long siteId, Role role);
 
     default Optional<User> findByEmail(String email) {
         return findByEmailIgnoreCase(email);

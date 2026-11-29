@@ -238,7 +238,24 @@ The remaining schedule syntax, content allowlist, report performance target, and
     timestamp, lexicographic event type, and lexicographic event ID. A case- and actor-bound opaque
     keyset cursor retains the first page's `asOf`, with pages of at most 100 events; new events
     require a fresh navigation. Affected: `BE-US-14`.
-17. **Alerts.** Define recipient resolution, channels, rule configuration, occurrence identity, deduplication, delivery retry, and escalation. Affected: `BE-US-16`, `23`.
+17. **Alerts.** Approved for `BE-US-16`: company administrators configure active rules by
+    event type and optional site. Reactivation starts a new eligibility window and never backfills
+    events produced while disabled. Rules cover upcoming and overdue obligations, submitted
+    executions, operational exceptions, corrective assignment and submission, and overdue
+    corrective actions. Upcoming rules default to 24 hours and accept 1–10080 minutes.
+
+    At first discovery, an immutable occurrence snapshots every active `SUPERVISOR` in the same
+    company and site. A unique rule/resource/occurrence identity prevents later scans or concurrent
+    workers from adding duplicates or backfilling recipients who gained scope afterward. The
+    durable in-app alert is authoritative; email through Resend is optional per rule. Email uses a
+    stable provider idempotency key and persistent retry delays of 1, 5, 30, 120, and 720 minutes;
+    failure after the initial attempt plus five retries is terminal without automatic role
+    escalation. The in-app alert remains available for BE-US-23.
+
+    Every scan rechecks current qualifying state. Delivery also rechecks that the recipient remains
+    an active scoped supervisor. Records, logs, and email include only safe resource type/ID,
+    event type, title, and timestamps; evidence content, storage keys, tokens, and exception or
+    corrective descriptions are excluded. Affected: `BE-US-16`, `23`.
 18. **Reports.** Define export format, cutoff/timezone, consistent snapshot, asynchronous job retention, download authorization, size limit, and performance target. Affected: `BE-US-15`.
 
 ## Session implementation
@@ -274,11 +291,11 @@ Executions and evidence derive their tenant and site boundary from the owning ob
   BE-US-07 exception refinement approved on 2026-11-17, and the BE-US-08 offline synchronization
   contract approved on 2026-11-21, and the BE-US-09 operational-status contract approved on
   2026-11-22, the BE-US-10 frozen-review contract approved on 2026-11-23, and the BE-US-13
-  observation contract approved on 2026-11-27, and the BE-US-14 timeline contract approved on
-  2026-11-29.
+  observation contract approved on 2026-11-27, the BE-US-14 timeline contract approved on
+  2026-11-29, and the BE-US-16 alert contract approved on 2026-11-29.
 - Approved references: User approval for `BE-US-17`, `BE-US-20`, `BE-US-01`, `BE-US-05`,
   `BE-US-06`, `BE-US-07`, `BE-US-08`, `BE-US-09`, `BE-US-10`, `BE-US-11`, `BE-US-12`,
-  `BE-US-13`, `BE-US-14`, and `BE-US-21`; decision 7 and the remaining portions of decisions 9,
-  17, and 18
+  `BE-US-13`, `BE-US-14`, `BE-US-16`, and `BE-US-21`; decision 7 and the remaining portions of
+  decisions 9 and 18
   remain pending.
 - First implementation gate: `BE-US-17` is merged into `develop`; `BE-US-20` may proceed on `feature/be-us-20-user-management` against the approved local Stripe entitlement contract.

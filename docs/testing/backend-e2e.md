@@ -13,7 +13,7 @@ desarrollador ni credenciales externas.
    Esto incluye el esquema e invariantes de historial de acciones correctivas.
 3. `postgres-critical-flows` usa una base nueva por job de matriz para assigned-work, operator,
    offline-sync, reporting, compliance-review, compliance-decision, client-observations,
-   compliance-timeline, corrective-actions y corrective-attention. Esto evita que fixtures
+   compliance-timeline, supervisor-alerts, corrective-actions y corrective-attention. Esto evita que fixtures
    históricos de una suite contaminen otra.
 4. `api-e2e` ejecuta por separado `*E2ETests` sobre PostgreSQL y un servidor Spring real en puerto aleatorio.
    Este gate hace visible una rotura del happy path HTTP aunque el resto de la regresión también
