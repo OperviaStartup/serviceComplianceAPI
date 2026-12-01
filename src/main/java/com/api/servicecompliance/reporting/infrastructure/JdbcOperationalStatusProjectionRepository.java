@@ -33,6 +33,10 @@ public class JdbcOperationalStatusProjectionRepository implements OperationalSta
                        obligation.source_plan_id,
                        obligation.source_plan_version,
                        COALESCE(obligation.starts_at, obligation.due_at) AS sort_at,
+                       EXISTS (
+                           SELECT 1 FROM executions submitted
+                           WHERE submitted.obligation_id = obligation.id AND submitted.state = 'SUBMITTED'
+                       ) AS review_ready,
                        CASE
                            WHEN EXISTS (
                                SELECT 1
@@ -129,7 +133,8 @@ public class JdbcOperationalStatusProjectionRepository implements OperationalSta
                 result.getString("operator_name"), result.getString("activity"),
                 instant(result, "starts_at"), instant(result, "due_at"), result.getString("timezone"),
                 nullableLong(result, "source_plan_id"), nullableInteger(result, "source_plan_version"),
-                OperationalStatus.valueOf(result.getString("operational_status")), instant(result, "sort_at"));
+                OperationalStatus.valueOf(result.getString("operational_status")), instant(result, "sort_at"),
+                result.getBoolean("review_ready"));
     }
 
     private static Long nullableLong(ResultSet result, String column) throws SQLException {

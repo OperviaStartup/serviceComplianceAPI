@@ -2,6 +2,9 @@ package com.api.servicecompliance.compliance.application;
 
 import com.api.servicecompliance.authentication.domain.model.User;
 import com.api.servicecompliance.authentication.domain.repository.UserRepository;
+import com.api.servicecompliance.compliance.domain.model.ComplianceOutcome;
+import com.api.servicecompliance.compliance.domain.repository.ComplianceCaseRepository;
+import com.api.servicecompliance.compliance.domain.repository.ComplianceResultRepository;
 import com.api.servicecompliance.executions.domain.model.Evidence;
 import com.api.servicecompliance.executions.domain.model.Execution;
 import com.api.servicecompliance.executions.domain.model.ExecutionState;
@@ -49,13 +52,16 @@ public class ComplianceReviewService {
     private final OperationalExceptionRepository exceptions;
     private final OperationalExceptionEvidenceRepository exceptionEvidence;
     private final UserRepository users;
+    private final ComplianceCaseRepository cases;
+    private final ComplianceResultRepository results;
     private final Clock clock;
 
     public ComplianceReviewService(ExecutionRepository executions, ObligationRepository obligations,
                                    ExecutionStepProgressRepository stepProgress, EvidenceRepository evidence,
                                    OperationalExceptionRepository exceptions,
                                    OperationalExceptionEvidenceRepository exceptionEvidence,
-                                   UserRepository users, Clock clock) {
+                                   UserRepository users, ComplianceCaseRepository cases,
+                                   ComplianceResultRepository results, Clock clock) {
         this.executions = executions;
         this.obligations = obligations;
         this.stepProgress = stepProgress;
@@ -63,6 +69,8 @@ public class ComplianceReviewService {
         this.exceptions = exceptions;
         this.exceptionEvidence = exceptionEvidence;
         this.users = users;
+        this.cases = cases;
+        this.results = results;
         this.clock = clock;
     }
 
@@ -120,6 +128,12 @@ public class ComplianceReviewService {
                         evidenceByRequirement.getOrDefault(requirement.getId(), List.of())))
                 .toList();
         List<MissingInformation> missing = missingInformation(steps, photoRequirements, evidenceRequirements);
+        DecisionSummary decision = cases.findByObligationId(obligation.getId())
+                .flatMap(complianceCase -> results.findFirstByComplianceCaseIdOrderByDecisionVersionDesc(
+                        complianceCase.getId()))
+                .map(result -> new DecisionSummary(result.getDecisionVersion(), result.getOutcome(),
+                        result.getExplanation()))
+                .orElse(null);
 
         return new ComplianceReview(
                 "execution-" + execution.getId() + "-v" + execution.getVersion(), clock.instant(),
@@ -138,7 +152,7 @@ public class ComplianceReviewService {
                         item.getReason().name(), item.getDescription(), actors.get(item.getReportedBy()),
                         item.getReportedAt(), item.getOperationId().toString(),
                         evidenceByException.getOrDefault(item.getId(), List.of()))).toList(),
-                missing.isEmpty(), missing);
+                missing.isEmpty(), missing, decision == null ? 0 : decision.version(), decision);
     }
 
     private Map<Long, Actor> actors(Long companyId, Set<Long> actorIds) {
@@ -205,7 +219,10 @@ public class ComplianceReviewService {
     public record ComplianceReview(String reviewVersion, Instant reviewedAt, Actor reviewedBy,
                                    ObligationSnapshot obligation, ExecutionSnapshot execution,
                                    List<EvidenceReview> evidence, List<ExceptionReview> exceptions,
-                                   boolean complete, List<MissingInformation> missingInformation) {}
+                                   boolean complete, List<MissingInformation> missingInformation,
+                                   long caseVersion, DecisionSummary decision) {}
+
+    public record DecisionSummary(long version, ComplianceOutcome outcome, String explanation) {}
 
     public record Actor(Long id, String fullName, Role role, boolean active) {}
 
