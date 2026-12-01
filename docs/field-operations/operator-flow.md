@@ -28,6 +28,7 @@ Todas llevan prefijo `/api/v1` y usan `Authorization: Bearer <token>`.
 | POST `/obligations/{id}/execution` | Cabecera `Idempotency-Key`; sin cuerpo. | `201` al iniciar; `200` al repetir la misma operación, con la misma ejecución. |
 | GET `/obligations/{id}/execution` | Sin cuerpo. | `200`, ejecución actual con todo su avance; `404` si no ha iniciado. |
 | GET `/executions/{id}/flow` | Sin cuerpo. | La misma vista completa por ID de ejecución. |
+| GET `/executions` | `fromDate`, `toDate`, `query`, `reviewStatus`, `cursor` y `limit` opcionales. | Historial personal del operario, por fechas de Lima. Devuelve el resultado declarado y la evaluación del supervisor como campos distintos. |
 | PUT `/executions/{id}/steps/{stepId}` | `{ completed, expectedVersion }` | Vista completa con el paso actualizado. |
 | POST `/executions/{id}/exceptions` | Motivo, descripción, operación y versión; paso opcional. | Vista completa con el impedimento conservado. |
 | POST `/executions/{id}/photo-requirements/{requirementId}/photo` | Multipart: `file`, `expectedVersion`; `capturedAt` opcional. | Vista completa tras almacenar realmente el archivo. |
