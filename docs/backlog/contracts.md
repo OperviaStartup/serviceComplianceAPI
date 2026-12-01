@@ -1,13 +1,27 @@
 # Backend product contracts — draft for approval
 
+> Field Operations, primera entrega local: las decisiones específicas aprobadas para el flujo
+> online se documentan en [operator-flow.md](../field-operations/operator-flow.md). Mantienen los
+> permisos existentes, un centro por operario, creación directa sin activar planes, pasos con
+> avance, una foto inmutable por requisito, impedimentos separados, envío explícito completo y
+> vencimiento. Ese alcance sustituye los defaults aún draft de ciclo/estado cuando difieren;
+> no aprueba ni implementa automáticamente los tickets de planificación, compliance u offline.
+
 Status: **PARTIALLY APPROVED**. Decisions 1–5 were approved for `BE-US-17` and `BE-US-20`.
-Decisions 6 and 8 were approved for `BE-US-01` on 2026-11-05 with the refinements recorded
-below. Decisions 7 and 9–18 remain draft. Preserve `/api/v1` compatibility or document a
-consumer migration path.
+Decisions 6 and 8 were approved for `BE-US-01`; the definition-only portions of decisions 7 and 10
+were approved for `BE-US-02` on 2026-11-05. The BE-US-05 portions of decisions 8 and 9 were
+approved on 2026-11-15. Decision 10 was fully approved for `BE-US-06` on 2026-11-16. Unapproved
+portions of decisions 7, 9, and 16–18 remain draft. The `BE-US-07` exception refinement of
+decisions 8–10 was approved on 2026-11-17, and decision 11 was approved for `BE-US-08` on
+2026-11-21. Decision 12 was approved for `BE-US-09` on 2026-11-22, and decision 13 was approved
+for `BE-US-10` on 2026-11-23. Decision 14 was approved for `BE-US-11` on 2026-11-23. Decision 15
+was approved for `BE-US-12` and refined for `BE-US-21` on 2026-11-27. Preserve
+`/api/v1` compatibility or document a consumer migration path.
 
 ## Proposed defaults for review
 
-Decisions 1–3 below are approved with the access-token correction in the approval record. Decisions 4–18 are working proposals.
+The table below is the proposed baseline. The scoped approvals and refinements recorded in the
+sections below control where they differ.
 
 | # | Proposed decision |
 | --- | --- |
@@ -16,11 +30,11 @@ Decisions 1–3 below are approved with the access-token correction in the appro
 | 3 | Use 30-minute access JWTs and 7-day rotating opaque refresh tokens stored as hashes; resolve the active account on every protected request. Logout revokes the refresh family; suspension revokes all active sessions. |
 | 4 | Generate 256-bit random single-use invitation tokens, store only SHA-256 hashes, deliver 72-hour activation links through Resend, and return the existing accepted account on an exact replay. New accounts use an eight-digit Peruvian DNI as login identifier and set their password during activation; passwords are never emailed. Existing-account conflicts return `ACCOUNT_ALREADY_EXISTS`. |
 | 5 | Stripe sandbox subscriptions project a local entitlement: `PLUS` has 3 seats and `CUSTOM` uses the purchased Stripe quantity. Active accounts and live pending invitations consume seats; suspension, invitation expiry, or cancellation releases one. Serialize allocation on the company subscription so the first committed request receives the final seat and the loser receives `SEAT_LIMIT_REACHED`. Reactivation must acquire a seat again. |
-| 6 | Store plan periods as inclusive local dates `[start, end]` in `America/Lima`. Drafts may overlap; activation rejects overlap for the same company/service/site. Amend by creating a new immutable version for future occurrences. |
-| 7 | Use a constrained recurring schedule plus local execution window and IANA timezone. Define DST gap/fold behavior in the accepted schedule schema; persist occurrence identity and regenerate missed horizon safely. |
+| 6 | Store plan periods as inclusive local dates `[start, end]` in `America/Lima`. Drafts may overlap; activation rejects overlap for the same company/service/site and different plan series. An amendment clones the active plan into a new draft business version; activating it supersedes, but never rewrites, the prior version. |
+| 7 | Definitions use structured `ONCE`, `DAILY`, or `WEEKLY` schedules with recurrence interval, optional weekdays/occurrence date, local start time, execution-window duration, and `America/Lima`. Occurrence generation and recovery remain owned by `BE-US-25`. |
 | 8 | Scope operation IDs to company, actor, command, and client key. Persist a SHA-256 hash of normalized semantic fields and the created-resource response reference for seven days. Exact replay returns the original result; a changed payload returns `IDEMPOTENCY_KEY_MISMATCH`. A unique database constraint serializes concurrent use of the same key. |
 | 9 | Server transitions `NOT_STARTED → IN_PROGRESS → SUBMITTED` or `EXCEPTED`, with explicit cancellation/retry policy. Sync and compliance states use separate fields/enums. |
-| 10 | Store evidence in private object storage, use server-authorized upload/download, checksum and content validation, bounded size/type allowlist, malware scan before availability, and documented retention. Keep metadata in PostgreSQL. |
+| 10 | `BE-US-02` defines `PHOTO`, `QR_CODE`, `LOCATION`, and `SIGNATURE` requirements with required/optional status, count bounds, and allowlisted metadata. Generated obligations retain immutable requirement snapshots. `BE-US-06` stores PHOTO/SIGNATURE privately and QR/LOCATION structurally, requires seven-day idempotency, enforces count/metadata rules, and retains immutable evidence with its execution. |
 | 11 | Accept bounded batches with client operation IDs and dependency references; process in dependency order with per-item transactions and stable results `SYNCED`, `RETRYABLE`, `REQUIRES_ATTENTION`. Use version conflicts for stale writes. |
 | 12 | Derive operational status from execution lifecycle and window with precedence `EXCEPTED`, `SUBMITTED`, `IN_PROGRESS`, `OVERDUE`, `ASSIGNED`; overdue starts at exclusive window end. Reuse the same predicate for rows and counts. |
 | 13 | Freeze the submitted evidence/exception set by version; review reads one immutable submitted version, and later additions require a new explicit revision. |
@@ -46,7 +60,18 @@ The remaining schedule syntax, content allowlist, report performance target, and
    `America/Lima`, overlapping drafts, activation-time overlap rejection for the same
    company/service/site, and immutable successor versions for amendments. Affected: `BE-US-01`,
    `02`, `03`.
-7. **Schedules.** Select syntax, daylight-saving behavior, generation horizon, occurrence identity, and missed-run recovery. Affected: `BE-US-02`, `03`, `25`.
+
+   Approved activation/version refinement for `BE-US-03`: each row is one immutable business
+   version in a stable series. Activation is idempotent, requires an expected persistence version,
+   and records actor/time. Amendment clones the active version and definitions into the next draft;
+   successor activation atomically marks the predecessor `SUPERSEDED`. A company-service database
+   lock serializes concurrent overlap checks.
+7. **Schedules.** Approved for `BE-US-02`: structured `ONCE`, `DAILY`, and `WEEKLY` definitions,
+   inclusive plan-date validation, local time/window, and `America/Lima`. For `BE-US-25`, generation
+   is an explicit bounded command with `fromDate` and `toDate`, limited to the active plan period;
+   local occurrence identity is `(definitionId, occurrenceDate)`, reruns skip existing occurrences,
+   and schedule evaluation uses the definition timezone. Generated obligations retain the plan
+   business version and definition version. Affected: `BE-US-02`, `03`, `25`.
 8. **Idempotency.** Approved initial contract for `BE-US-01`: require `Idempotency-Key`, scope it
    by company, actor, and command, retain it for seven days, hash normalized semantic fields,
    replay the original resource for the same payload, and return
@@ -54,18 +79,183 @@ The remaining schedule syntax, content allowlist, report performance target, and
    concurrent duplicates. Later affected tickets reuse this baseline unless their offline command
    contract requires an explicitly approved extension. Affected: `BE-US-01`, `05`, `06`, `07`,
    `08`, `21`.
-9. **Execution lifecycle.** Define start, submit, exception, cancellation/retry states and transition authority; keep execution, sync, and compliance states separate. Affected: `BE-US-05`, `07`, `08`, `09`.
-10. **Evidence.** Choose storage, upload/download protocol, allowed formats/sizes, integrity, retention, scanning, and privacy behavior. Evidence requirements apply only to their version and context. Affected: `BE-US-02`, `06`, `10`, `21`.
-11. **Offline sync.** Set batch limits, client references/dependency order, transaction boundaries, per-item outcomes, conflict and retry codes, and interruption recovery. Affected: `BE-US-08`, `23`.
+
+   Approved `BE-US-05` refinement: start and submit require an `Idempotency-Key` of 8–100
+   approved characters. Scope is company, actor, and command for seven days. Start hashes the
+   obligation ID; submit hashes the execution ID and normalized notes; `expectedVersion` is not
+   semantic payload. Exact replay returns the same execution, a changed payload returns
+   `IDEMPOTENCY_KEY_MISMATCH`, and database uniqueness plus obligation locking prevents duplicate
+   business effects. The legacy `/api/v1/executions` contract remains unchanged.
+
+   Approved `BE-US-07` refinement: reporting an exception requires the same 8–100 character
+   `Idempotency-Key`, scoped by company, actor, and `REPORT_EXCEPTION` for seven days. The
+   semantic payload is execution, reason, normalized description, optional step, retained client
+   `operationId`, and sorted evidence references; `expectedVersion` is excluded. Exact replay
+   returns the execution containing the original exception, while changed content returns
+   `IDEMPOTENCY_KEY_MISMATCH`. `operationId` remains in the body for existing clients and also
+   prevents duplicate exception records within one execution.
+9. **Execution lifecycle.** Approved for `BE-US-05`: an assigned obligation without an Execution
+   is `NOT_STARTED`; persisted online Executions transition only `IN_PROGRESS → SUBMITTED` under
+   server authority. Submission records `COMPLETED` as the operational result, not a compliance
+   decision. Overdue, unassigned, reassigned, legacy, or already-submitted resources reject invalid
+   commands. V1 has no cancellation, reopening, or second execution attempt. Reporting an Exception
+   remains separate and leaves the Execution `IN_PROGRESS`; sync and compliance use separate state.
+   Affected: `BE-US-05`, `07`, `08`, `09`.
+
+   Approved `BE-US-07` refinement: an exception is reviewable through the immutable exception
+   collection returned with the execution; it does not introduce an `EXCEPTED` execution state,
+   waive incomplete work, submit the execution, or create a Compliance Result. It may reference
+   only evidence already attached to that same execution. Missing, duplicate, or cross-execution
+   references are rejected without exposing foreign evidence.
+10. **Evidence.** Approved definition contract for `BE-US-02`: reuse the stable evidence codes
+    `PHOTO`, `QR_CODE`, `LOCATION`, and `SIGNATURE`; record required/optional status, minimum and
+    maximum count, and allowlisted type-specific validation metadata. Approved `BE-US-06`
+    refinement: each generated obligation stores an immutable copy linked to the source requirement
+    and definition version. PHOTO accepts decoded JPEG/PNG up to 5 MiB and 25 million pixels;
+    SIGNATURE accepts PNG up to 1 MiB. QR_CODE stores at most 512 characters and validates
+    `expectedPrefix`; LOCATION stores latitude, longitude, accuracy, and capture time and validates
+    `maxAccuracyMeters`. PHOTO may require geolocation and enforce `maxAgeMinutes`.
+
+    Binary objects remain private in Supabase and are served only through the authorized backend;
+    QR and location payloads remain in PostgreSQL. Every attachment requires an `Idempotency-Key`
+    scoped to company, actor, and command for seven days. Exact replay returns the original
+    evidence, while changed semantic content returns `IDEMPOTENCY_KEY_MISMATCH`. Evidence is
+    immutable, maximum counts are enforced, and submission checks only required minimum counts;
+    optional evidence never blocks submission. Records retain actor, capture/server timestamps,
+    type, size, checksum, and structured metadata. V1 performs no automatic evidence deletion or
+    replacement; evidence follows execution/case retention. Downloads reauthorize company, site,
+    execution, and owner without exposing storage keys. The legacy photo endpoint remains available
+    for pre-existing configured obligations. Affected: `BE-US-02`, `06`, `10`, `21`.
+11. **Offline sync.** Approved for `BE-US-08`: an authenticated `OPERATOR` sends multipart
+    `POST /api/v1/sync/batches` with one JSON manifest and optional binary parts. A batch contains
+    at most 50 operations, 10 files, and 25 MiB. It supports starting an execution, updating a
+    step, attaching evidence, reporting an exception, and submitting an execution. Each operation
+    has a UUID `clientOperationId`, scoped by company and actor and retained for 30 days; exact
+    replay returns its terminal result and changed semantic content returns
+    `IDEMPOTENCY_KEY_MISMATCH`.
+
+    Explicit `dependsOn`, `executionRef`, and `evidenceRefs` let the server topologically order
+    offline work without client knowledge of server IDs. Each item runs in its own transaction, so
+    successful operations survive a later failure or interrupted request. A valid envelope returns
+    HTTP 200 with one result per input item in manifest order: `SYNCED`, `RETRYABLE`, or
+    `REQUIRES_ATTENTION`, a stable reason code, and `currentVersion` when applicable. Transient
+    infrastructure failures are retryable and are not persisted as terminal outcomes; business,
+    validation, authorization, missing-resource, and version conflicts require attention and are
+    retained. A corrected attention item therefore uses a new `clientOperationId`. Batch identity
+    is diagnostic only; item identity controls recovery. Synchronization outcome remains separate
+    from Execution state and Compliance Result. Affected: `BE-US-08`, `23`.
 
 ## Review, follow-up, and reporting
 
 12. **Operational status.** Define ASSIGNED/IN_PROGRESS/SUBMITTED/EXCEPTED/OVERDUE precedence, overdue boundary/timezone, and stable filter/count semantics. Affected: `BE-US-04`, `09`, `15`, `16`.
-13. **Review snapshot.** Decide whether evidence freezes on submission or review returns a versioned snapshot under concurrent changes. Affected: `BE-US-10`, `11`.
-14. **Compliance Case.** Define case creation, eligible outcomes, decision criteria, reevaluation reason, append-only versions, and concurrent evaluation. Affected: `BE-US-11`, `13`, `14`.
-15. **Corrective actions.** Define eligibility, multiplicity, eligible assignees, transition matrix, verification, and target-date rules. Affected: `BE-US-12`, `21`.
-16. **Timeline.** Define event ownership, type/payload evolution, stable ID, cursor, and equal-timestamp tie-breaker. Affected: `BE-US-14`.
-17. **Alerts.** Define recipient resolution, channels, rule configuration, occurrence identity, deduplication, delivery retry, and escalation. Affected: `BE-US-16`, `23`.
+
+    Approved `BE-US-04` refinement: preserve the legacy `GET /api/v1/obligations` array and add
+    `/api/v1/assigned-obligations` for the operator sync contract. Snapshot filters use inclusive
+    `America/Lima` dates and the approved online statuses `ASSIGNED`, `IN_PROGRESS`, `SUBMITTED`,
+    and `OVERDUE`; overdue begins at the exclusive execution-window end. Pages use an opaque,
+    filter-bound keyset ordered by operational start and obligation ID, with a maximum size of 100.
+    A separate opaque change cursor returns ordered `UPSERT` and `REMOVED` changes; reassignment
+    records removal for the former operator and upsert for the new operator. Company, site, and
+    current operator come only from the authenticated account.
+
+    Approved `BE-US-09` refinement: `GET /api/v1/operational-obligations` is restricted to active
+    `SUPERVISOR` accounts and always fixes company and site from the authenticated scope; an
+    explicitly different site is forbidden. It accepts optional service, inclusive `America/Lima`
+    period, operator, and multi-status filters. Only assigned operational work is projected.
+    Historical obligations without a source plan remain visible when no service filter is applied
+    and are excluded by a service filter.
+
+    Canonical precedence is `EXCEPTED > SUBMITTED > OVERDUE > IN_PROGRESS > ASSIGNED`.
+    `EXCEPTED` is derived from at least one recorded operational exception and remains visible even
+    after submission. `OVERDUE` starts at the exclusive execution-window end (`asOf >= dueAt`) and
+    does not replace exception or submitted precedence. Rows and per-status counts share the exact
+    authorized filters, predicate, and `asOf` inside one repeatable-read query transaction. Pages
+    use an opaque filter- and actor-bound keyset ordered by operational start and obligation ID,
+    with a maximum size of 100; the first page fixes `asOf` for subsequent cursors.
+13. **Review snapshot.** Approved for `BE-US-10`: `GET
+    /api/v1/compliance-reviews/executions/{executionId}` is restricted to an active scoped
+    `SUPERVISOR`. An unknown or out-of-company/site execution returns `404`; an execution that is
+    not `SUBMITTED` returns `REVIEW_NOT_READY`. Submission freezes steps, evidence, and exceptions,
+    because all later Field Operations mutations are rejected. The review reads those facts and
+    the generated obligation's retained plan/definition versions in one `REPEATABLE_READ`
+    transaction. It returns a deterministic execution-version identifier, actors, timestamps,
+    evidence metadata without private storage keys, exceptions, and explicit missing requirements.
+    Missing information never creates a Compliance Result. Downloads continue through the existing
+    authorized evidence-content endpoint. Affected: `BE-US-10`, `11`.
+14. **Compliance Case.** Approved for `BE-US-11`: create one case per obligation at the first
+    evaluation. A complete, version-bound review may produce `COMPLIANT` only with all criteria
+    passing and no exceptions; `EXCEPTION_ACCEPTED` requires every exception to be explicitly
+    accepted and no failed criteria; `NON_COMPLIANT` requires a failed criterion or rejected
+    exception. Missing information never creates a result. Results append immutable versions with
+    predecessor and mandatory reevaluation reason after the first decision. Each version retains
+    structured criteria, findings, explanation, actor/server time, source review/execution, and
+    plan/definition versions. The command uses an expected case version; the obligation lock
+    serializes creation and appends, and a stale writer receives `VERSION_CONFLICT`. Execution,
+    Evidence, and Exceptions remain unchanged. Affected: `BE-US-11`, `13`, `14`.
+
+    Approved `BE-US-13` refinement: only an active scoped `SUPERVISOR` records client
+    observations. Origin is `EMAIL`, `PHONE`, `SITE_VISIT`, or `OTHER`; observed dates use
+    `America/Lima` and cannot be future dates. Observations are append-only. An amendment creates
+    a complete new revision linked to the previous one, with mandatory reason and expected
+    revision; only the latest revision may be amended and the case association never changes.
+    Recording an observation does not reevaluate a case. A separate endpoint reuses the BE-US-11
+    decision rules and appends a result whose server-generated reason and `sourceObservationId`
+    identify the observation revision. Each revision can produce at most one result. Unknown or
+    out-of-company/site resources return `404`.
+15. **Corrective actions.** Approved for `BE-US-12`: the latest Compliance Result must be
+    `NON_COMPLIANT`; a case may have multiple actions, each assigned to one active `OPERATOR` in
+    the same company and site. The lifecycle is `ASSIGNED -> ATTENTION_SUBMITTED -> CLOSED` or
+    `ATTENTION_SUBMITTED -> RETURNED -> ATTENTION_SUBMITTED`; `CLOSED` is terminal and only a
+    scoped supervisor may verify and close. Commands use an expected version and stale writers
+    receive `VERSION_CONFLICT`. Every transition appends an immutable event with states, actor,
+    reason and server time. The target date is inclusive in `America/Lima`; `OVERDUE` begins at
+    00:00 the following day only while `ASSIGNED` or `RETURNED`. Later reevaluations never mutate
+    existing actions. `BE-US-12` owns creation, query, aggregate and history; `BE-US-21` owns the
+    public submit/return/verify endpoints and corrective evidence. Affected: `BE-US-12`, `21`.
+
+    Approved `BE-US-21` refinement: the assigned operator submits one atomic multipart attention
+    containing normalized details, expected action version, and one to five JPEG/PNG photographs.
+    Each submission and its private evidence are immutable and separate from Execution Evidence;
+    a return followed by resubmission appends another numbered submission. `Idempotency-Key` uses
+    the approved seven-day company/actor/command scope, excludes expected version from semantic
+    content, and replays the original submission without duplicate objects or transitions.
+    Changed content returns `IDEMPOTENCY_KEY_MISMATCH`. A scoped supervisor returns or verifies
+    with a mandatory reason and expected version. Only the current assignee or a scoped supervisor
+    may list submissions or download evidence. Direct endpoint replay supports offline recovery;
+    the BE-US-08 batch contract is unchanged.
+16. **Timeline.** Approved for `BE-US-14`: active scoped `SUPERVISOR` accounts read
+    `GET /api/v1/compliance-cases/{caseId}/timeline`; unknown or out-of-company/site cases return
+    `404`. The obligation is a case summary because historical obligation creation actor/time was
+    not persisted. Timeline events are derived from immutable source records instead of copied to
+    a second event table. They cover execution start/submission (or legacy record), evidence,
+    exceptions, Compliance Results, observation revisions, corrective-action assignment,
+    attention submissions, returns, and verification.
+
+    Every event has a deterministic ID, event type, schema version, actor, authoritative source
+    timestamp, permitted resource references, and versioned attributes. Persisted actors are used
+    directly; legacy rows without one use `LEGACY_UNKNOWN` and never infer a user. Storage keys,
+    tokens, and private content are excluded. A `REPEATABLE_READ` query orders ascending by
+    timestamp, lexicographic event type, and lexicographic event ID. A case- and actor-bound opaque
+    keyset cursor retains the first page's `asOf`, with pages of at most 100 events; new events
+    require a fresh navigation. Affected: `BE-US-14`.
+17. **Alerts.** Approved for `BE-US-16`: company administrators configure active rules by
+    event type and optional site. Reactivation starts a new eligibility window and never backfills
+    events produced while disabled. Rules cover upcoming and overdue obligations, submitted
+    executions, operational exceptions, corrective assignment and submission, and overdue
+    corrective actions. Upcoming rules default to 24 hours and accept 1–10080 minutes.
+
+    At first discovery, an immutable occurrence snapshots every active `SUPERVISOR` in the same
+    company and site. A unique rule/resource/occurrence identity prevents later scans or concurrent
+    workers from adding duplicates or backfilling recipients who gained scope afterward. The
+    durable in-app alert is authoritative; email through Resend is optional per rule. Email uses a
+    stable provider idempotency key and persistent retry delays of 1, 5, 30, 120, and 720 minutes;
+    failure after the initial attempt plus five retries is terminal without automatic role
+    escalation. The in-app alert remains available for BE-US-23.
+
+    Every scan rechecks current qualifying state. Delivery also rechecks that the recipient remains
+    an active scoped supervisor. Records, logs, and email include only safe resource type/ID,
+    event type, title, and timestamps; evidence content, storage keys, tokens, and exception or
+    corrective descriptions are excluded. Affected: `BE-US-16`, `23`.
 18. **Reports.** Define export format, cutoff/timezone, consistent snapshot, asynchronous job retention, download authorization, size limit, and performance target. Affected: `BE-US-15`.
 
 ## Session implementation
@@ -92,10 +282,20 @@ Executions and evidence derive their tenant and site boundary from the owning ob
 ## Approval record
 
 - Decision owner: User direction in this conversation.
-- Approval date and revision: 2026-11-05; decisions 1–6 and the BE-US-01 portion of decision 8,
+- Approval date and revision: 2026-11-05 through 2026-11-29; decisions 1–6, the BE-US-01 and
+  BE-US-05 portions of decision 8, and the BE-US-05 portion of decision 9,
   including 30-minute access JWTs, seven-day rotating refresh tokens, Resend invitations, DNI
-  login, Stripe-backed seat rules, inclusive Lima plan dates, and seven-day plan-creation
-  idempotency.
-- Approved references: User approval for `BE-US-17`, `BE-US-20`, and `BE-US-01`; decision 7 and
-  decisions 9–18 remain pending, while later uses of decision 8 may require ticket-specific detail.
+  login, Stripe-backed seat rules, inclusive Lima plan dates, seven-day plan-creation
+  idempotency, the BE-US-04 assigned-work synchronization refinement of decision 12, and the
+  approved BE-US-05 online execution lifecycle, the complete BE-US-06 evidence contract, and the
+  BE-US-07 exception refinement approved on 2026-11-17, and the BE-US-08 offline synchronization
+  contract approved on 2026-11-21, and the BE-US-09 operational-status contract approved on
+  2026-11-22, the BE-US-10 frozen-review contract approved on 2026-11-23, and the BE-US-13
+  observation contract approved on 2026-11-27, the BE-US-14 timeline contract approved on
+  2026-11-29, and the BE-US-16 alert contract approved on 2026-11-29.
+- Approved references: User approval for `BE-US-17`, `BE-US-20`, `BE-US-01`, `BE-US-05`,
+  `BE-US-06`, `BE-US-07`, `BE-US-08`, `BE-US-09`, `BE-US-10`, `BE-US-11`, `BE-US-12`,
+  `BE-US-13`, `BE-US-14`, `BE-US-16`, and `BE-US-21`; decision 7 and the remaining portions of
+  decisions 9 and 18
+  remain pending.
 - First implementation gate: `BE-US-17` is merged into `develop`; `BE-US-20` may proceed on `feature/be-us-20-user-management` against the approved local Stripe entitlement contract.

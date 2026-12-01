@@ -29,6 +29,7 @@ bin/
 out/
 !**/src/main/**/out/
 !**/src/test/**/out/
+graphify-out/*
 
 ### NetBeans ###
 /nbproject/private/
@@ -39,3 +40,4 @@ out/
 
 ### VS Code ###
 .vscode/
+.claude/

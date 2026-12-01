@@ -2,6 +2,20 @@
 
 API REST para gestionar el cumplimiento de obligaciones operativas, sus ejecuciones y sus evidencias.
 
+## Contrato de detalle para Android
+
+La primera ampliación de Field Operations agrega pasos, requisitos fotográficos y ventana de
+ejecución a la creación directa de obligaciones, junto con `GET /api/v1/obligations/{id}`.
+Consulte [el contrato, permisos, compatibilidad y límites del incremento](docs/field-operations/obligation-detail.md).
+El [contrato del flujo del operario](docs/field-operations/operator-flow.md) agrega inicio,
+avance, fotografías privadas, impedimentos, envío y vencimiento. La conexión a la instancia
+compartida y la configuración del almacenamiento real se verifican por separado.
+El flujo de Compliance Management continúa con la
+[revisión consistente](docs/compliance/review.md) y el
+[registro versionado de resultados](docs/compliance/decision.md). El feedback posterior queda en
+[observaciones del cliente](docs/compliance/client-observations.md) sin reescribir decisiones previas.
+El [timeline del caso](docs/compliance/timeline.md) reúne esas fuentes con paginación estable.
+
 ## Tecnologías
 
 ![Java](https://img.shields.io/badge/Java-17-2d2d2d)
@@ -38,8 +52,10 @@ serviceComplianceAPI/
     ├── main/
     │   ├── java/com/api/servicecompliance/
     │   │   ├── authentication/
+    │   │   ├── compliance/
     │   │   ├── obligations/
     │   │   ├── executions/
+    │   │   ├── reporting/
     │   │   └── shared/
     │   └── resources/
     │       ├── application.properties
@@ -72,6 +88,10 @@ La aplicación usa las siguientes variables (según `application.properties` y `
 | `JWT_EXPIRATION_MS` | Expiración del token de acceso en milisegundos (30 minutos por defecto) | `1800000` |
 | `BOOTSTRAP_SUPERVISOR_EMAIL` | Email del supervisor inicial | `supervisor@empresa.com` |
 | `BOOTSTRAP_SUPERVISOR_PASSWORD` | Contraseña del supervisor inicial | `cambiar-en-entorno-real` |
+| `ALERT_GENERATION_ENABLED` | Habilita el escáner durable de alertas | `true` |
+| `ALERT_GENERATION_DELAY_MS` | Intervalo entre escaneos | `30000` |
+| `ALERT_DELIVERY_ENABLED` | Habilita la entrega de emails de alertas | `true` |
+| `ALERT_DELIVERY_DELAY_MS` | Intervalo del outbox de emails | `30000` |
 
 ## Configuración de base de datos local
 
@@ -146,6 +166,15 @@ En Windows:
 La API queda disponible en `http://localhost:8080`.
 
 ## Pruebas y build
+
+Los pull requests hacia `develop` ejecutan la suite completa con PostgreSQL 16 y un gate HTTP E2E
+independiente mediante [backend-e2e.yml](.github/workflows/backend-e2e.yml). Consulte
+[la guía de verificación](docs/testing/backend-e2e.md) para el alcance y la ejecución local.
+
+El flujo de creación y consulta de acciones correctivas está documentado en
+[Corrective actions](docs/compliance/corrective-actions.md).
+La configuración, deduplicación y recuperación de alertas está documentada en
+[Supervisor alerts](docs/reporting/supervisor-alerts.md).
 
 Linux/macOS:
 
