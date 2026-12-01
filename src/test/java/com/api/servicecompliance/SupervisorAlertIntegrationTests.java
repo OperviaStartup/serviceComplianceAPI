@@ -57,6 +57,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -259,6 +260,26 @@ class SupervisorAlertIntegrationTests {
         assertThat(emailSender.calls).isEqualTo(6);
         assertThat(alerts.count()).isEqualTo(1);
         assertThat(generation.evaluate().created()).isZero();
+    }
+
+    @Test
+    void supervisorReadsTheDurableInAppAlertThroughTheUnifiedInbox() throws Exception {
+        createRule(AlertEventType.UPCOMING, false);
+        obligation(NOW.plusSeconds(3_600));
+        assertThat(generation.evaluate().created()).isEqualTo(1);
+        Long alertId = alerts.findAll().get(0).getId();
+
+        mvc.perform(get("/api/v1/notifications").header("Authorization", bearer(supervisor)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value("alert:" + alertId))
+                .andExpect(jsonPath("$.items[0].type").value("UPCOMING"))
+                .andExpect(jsonPath("$.unreadCount").value(1));
+        mvc.perform(patch("/api/v1/notifications/{id}", "alert:" + alertId)
+                        .header("Authorization", bearer(supervisor))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"read\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.read").value(true));
     }
 
     private AlertRuleService.AlertRuleResponse createRule(AlertEventType type, boolean email) {

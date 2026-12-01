@@ -42,6 +42,7 @@ public class Alert {
     private Instant occurredAt;
     @Column(nullable = false)
     private Instant createdAt;
+    private Instant readAt;
 
     protected Alert() {
     }
@@ -76,4 +77,6 @@ public class Alert {
     public String getTitle() { return title; }
     public Instant getOccurredAt() { return occurredAt; }
     public Instant getCreatedAt() { return createdAt; }
+    public Instant getReadAt() { return readAt; }
+    public void setRead(boolean read, Instant now) { readAt = read ? now : null; }
 }

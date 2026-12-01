@@ -4,6 +4,7 @@ import com.api.servicecompliance.authentication.domain.model.User;
 import com.api.servicecompliance.authentication.domain.repository.UserRepository;
 import com.api.servicecompliance.obligations.domain.model.*;
 import com.api.servicecompliance.obligations.domain.repository.ObligationRepository;
+import com.api.servicecompliance.obligations.domain.repository.ObligationAssignmentHistoryRepository;
 import com.api.servicecompliance.shared.domain.FieldValidationException;
 import com.api.servicecompliance.shared.domain.ResourceNotFoundException;
 import com.api.servicecompliance.shared.domain.Role;
@@ -22,11 +23,15 @@ import java.util.List;
 @Service
 public class ObligationService {
     private final ObligationRepository repository;
+    private final ObligationAssignmentHistoryRepository assignmentHistory;
     private final UserRepository users;
     private final Clock clock;
 
-    public ObligationService(ObligationRepository repository, UserRepository users, Clock clock) {
+    public ObligationService(ObligationRepository repository,
+                             ObligationAssignmentHistoryRepository assignmentHistory,
+                             UserRepository users, Clock clock) {
         this.repository = repository;
+        this.assignmentHistory = assignmentHistory;
         this.users = users;
         this.clock = clock;
     }
@@ -65,7 +70,11 @@ public class ObligationService {
                     request.assignedOperatorId(), request.startsAt(), request.dueAt(),
                     actor.getCompanyId(), actor.getSiteId(), steps, photos);
         }
-        return ObligationDetail.from(repository.saveAndFlush(obligation), clock.instant());
+        Instant now = clock.instant();
+        Obligation saved = repository.saveAndFlush(obligation);
+        assignmentHistory.save(new ObligationAssignmentHistory(saved.getId(), null, assignee.getId(),
+                actor.getId(), now, "Initial assignment"));
+        return ObligationDetail.from(saved, now);
     }
 
     @Transactional(readOnly = true)
