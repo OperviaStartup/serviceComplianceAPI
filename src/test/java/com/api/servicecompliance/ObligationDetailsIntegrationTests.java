@@ -3,6 +3,12 @@ package com.api.servicecompliance;
 import com.api.servicecompliance.authentication.domain.model.User;
 import com.api.servicecompliance.authentication.domain.repository.UserRepository;
 import com.api.servicecompliance.obligations.domain.repository.ObligationRepository;
+import com.api.servicecompliance.obligations.domain.model.Obligation;
+import com.api.servicecompliance.obligations.domain.model.ObligationStep;
+import com.api.servicecompliance.obligations.domain.model.ObligationEvidenceRequirement;
+import com.api.servicecompliance.executions.domain.model.EvidenceType;
+import java.time.Instant;
+import java.util.Map;
 import com.api.servicecompliance.shared.domain.Role;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -220,6 +226,38 @@ class ObligationDetailsIntegrationTests {
     }
 
     @Test
+    void downloadsTypedRequirementsBeforeStartingWithoutInventingEvidence() throws Exception {
+        var target = Obligation.configured("Inspeccionar recepción", "Revisar requisitos", "Recepción",
+                Instant.parse("2030-01-01T15:00:00Z"), Instant.parse("2030-01-01T16:00:00Z"), 1L, 1L,
+                List.of(new ObligationStep("Inspeccionar", "Seguir instrucciones", 1)), List.of(
+                        new ObligationEvidenceRequirement(504L, EvidenceType.SIGNATURE, false, 0, 1, 4, Map.of("signerLabel", "Operario")),
+                        new ObligationEvidenceRequirement(502L, EvidenceType.QR_CODE, true, 1, 1, 2, Map.of("expectedPrefix", "OPER-")),
+                        new ObligationEvidenceRequirement(501L, EvidenceType.PHOTO, true, 1, 2, 1, Map.of("requireGeolocation", "true", "maxAgeMinutes", "30")),
+                        new ObligationEvidenceRequirement(503L, EvidenceType.LOCATION, false, 0, 1, 3, Map.of("maxAccuracyMeters", "10"))));
+        target.assignTo(owner.getId());
+        long id = obligations.saveAndFlush(target).getId();
+        mockMvc.perform(get("/api/v1/obligations/" + id).header("Authorization", bearer(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ASSIGNED"))
+                .andExpect(jsonPath("$.evidenceRequirements", hasSize(4)))
+                .andExpect(jsonPath("$.evidenceRequirements[0].type").value("PHOTO"))
+                .andExpect(jsonPath("$.evidenceRequirements[0].minimumCount").value(1))
+                .andExpect(jsonPath("$.evidenceRequirements[0].maximumCount").value(2))
+                .andExpect(jsonPath("$.evidenceRequirements[0].constraints.requireGeolocation").value("true"))
+                .andExpect(jsonPath("$.evidenceRequirements[1].type").value("QR_CODE"))
+                .andExpect(jsonPath("$.evidenceRequirements[1].constraints.expectedPrefix").value("OPER-"))
+                .andExpect(jsonPath("$.evidenceRequirements[2].type").value("LOCATION"))
+                .andExpect(jsonPath("$.evidenceRequirements[2].required").value(false))
+                .andExpect(jsonPath("$.evidenceRequirements[3].type").value("SIGNATURE"))
+                .andExpect(jsonPath("$.evidenceRequirements[3].position").value(4))
+                .andExpect(jsonPath("$.evidenceRequirements[0].evidence").doesNotExist());
+        mockMvc.perform(get("/api/v1/obligations/" + id).header("Authorization", bearer(otherOperator)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/obligations/" + id).header("Authorization", bearer(foreignSupervisor)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void documentsTypedDetailAndCreationContractsInOpenApi() throws Exception {
         JsonNode api = json.readTree(mockMvc.perform(get("/api-docs")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString());
@@ -228,6 +266,7 @@ class ObligationDetailsIntegrationTests {
         assertThat(schema.has("steps")).isTrue();
         assertThat(schema.has("photoRequirements")).isTrue();
         assertThat(schema.has("startsAt")).isTrue();
+        assertThat(schema.has("evidenceRequirements")).isTrue();
     }
 
     private User user(Role role, Long companyId, Long siteId) {

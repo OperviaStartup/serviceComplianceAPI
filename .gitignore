@@ -1,5 +1,6 @@
 HELP.md
 .env
+/application-local.properties
 .env.*
 !.env.example
 .gradle
