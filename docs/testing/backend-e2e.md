@@ -1,9 +1,10 @@
 # Verificación PostgreSQL y E2E
 
-`.github/workflows/backend-e2e.yml` se ejecuta en pull requests hacia `develop` o `main` y en pushes
-a `develop` o `main`. Cada job crea una base PostgreSQL 16 aislada; no usa la base persistente de un
-desarrollador ni credenciales externas. De esta forma, el PR de release también debe superar todos
-los gates antes de poder integrarse a `main`.
+`.github/workflows/backend-e2e.yml` se ejecuta en pull requests hacia `develop` o `main` y después
+de cada push a `main`. Cada job crea una base PostgreSQL 16 aislada; no usa la base persistente de un
+desarrollador ni credenciales externas. De esta forma, el PR de release debe superar todos los gates
+antes de poder integrarse y el resultado se vuelve a verificar después del merge en `main`, sin
+duplicar la suite por cada actualización de `develop`.
 
 ## Gates
 
