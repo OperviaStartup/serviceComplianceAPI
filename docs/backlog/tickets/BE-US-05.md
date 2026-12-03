@@ -5,7 +5,7 @@
 - Bounded context: `Field Operations`
 - Context type: `Supporting`
 - Sprint: `UNASSIGNED`
-- Status: `IN_REVIEW`
+- Status: `DONE`
 - Assignee: `Jean-AT`
 - Estimate: `8` points (planning baseline; refine with delivery team)
 
@@ -40,7 +40,7 @@ Cross-cutting contracts in [the draft contract pack](../contracts.md) require ap
 
 ## Progress evidence
 
-- Status: `IN_REVIEW`; readiness: `READY` for team review against `develop` merge `eff7b06`.
+- Status: `DONE`; integrated into `develop`.
 - Commits: `ef30488` (execution lifecycle, seven-day command idempotency, V16, OpenAPI, and tests).
 - Checks: focused H2 suite passed with 23 tests; complete H2 suite passed with 100 tests,
   0 failures, 0 errors, and 7 opt-in migration skips. The focused PostgreSQL 16 suite passed
@@ -50,6 +50,5 @@ Cross-cutting contracts in [the draft contract pack](../contracts.md) require ap
   `POST /api/v1/executions/{id}/submit` now require `Idempotency-Key`; the legacy
   `POST /api/v1/executions` contract remains unchanged.
 - Blockers: `NONE` for implementation. Kotlin consumers must add the required header before release.
-- Next action: Review the local commits, push, and open a PR. Do not mark `DONE` until merge and
-  verification on `develop`.
+- Next action: None; the verified implementation is integrated into `develop`.
 - Source: Bundled `$opervia` backend ticket catalog; this is a planning baseline, not implementation evidence.

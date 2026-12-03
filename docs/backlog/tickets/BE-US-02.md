@@ -5,7 +5,7 @@
 - Bounded context: `Service Planning`
 - Context type: `Supporting`
 - Sprint: `UNASSIGNED`
-- Status: `IN_REVIEW`
+- Status: `DONE`
 - Assignee: `Jean-AT`
 - Estimate: `8` points (planning baseline; refine with delivery team)
 
@@ -40,11 +40,11 @@ Cross-cutting contracts in [the draft contract pack](../contracts.md) require ap
 
 ## Progress evidence
 
-- Status: `IN_REVIEW`
+- Status: `DONE`
 - Commits: `89812ad`
 - Checks: focused `ObligationDefinitionIntegrationTests` and complete `./gradlew build` passed on
   Java 17; V9 applied to PostgreSQL 16; Hibernate validation and host startup succeeded on an
   isolated random port because the user's API already occupied port 8080.
 - Blockers: `NONE`
-- Next action: Review the final diff and merge the verified feature branch through a pull request.
+- Next action: None; the verified implementation is integrated into `develop`.
 - Source: Bundled `$opervia` backend ticket catalog; this is a planning baseline, not implementation evidence.
