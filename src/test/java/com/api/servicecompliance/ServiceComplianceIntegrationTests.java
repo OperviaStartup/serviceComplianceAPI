@@ -13,6 +13,7 @@ import com.api.servicecompliance.authentication.domain.model.SubscriptionStatus;
 import com.api.servicecompliance.authentication.domain.repository.CompanySubscriptionRepository;
 import com.api.servicecompliance.authentication.domain.repository.SiteScopeRepository;
 import com.api.servicecompliance.authentication.domain.repository.UserInvitationRepository;
+import com.api.servicecompliance.authentication.domain.model.UserInvitation;
 import com.api.servicecompliance.authentication.infrastructure.persistence.RefreshSessionRepository;
 import com.api.servicecompliance.authentication.infrastructure.persistence.RefreshFamilyRepository;
 import com.api.servicecompliance.executions.domain.repository.ExecutionRepository;
@@ -42,6 +43,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.Instant;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.hamcrest.Matchers.containsString;
@@ -105,6 +107,62 @@ class ServiceComplianceIntegrationTests {
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string(containsString("\"/api/v1/auth/logout\"")))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string(containsString("\"/api/v1/invitations\"")))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string(containsString("Registro público deshabilitado")));
+    }
+
+    @Test void administratorOverviewScopesAccountsAndCountsOnlyLiveReservations() throws Exception {
+        ensureAdditionalPostgresScopes();
+        if (!sites.existsById(2L)) sites.save(new SiteScope(2L, 2L, "Other company site"));
+        if (!sites.existsById(3L)) sites.save(new SiteScope(3L, 1L, "Other legacy site"));
+        String passwordHash = passwordEncoder.encode("Password123!");
+        User administrator = userRepository.save(new User("Administrator", "overview-admin@test.com",
+                passwordHash, Role.ADMIN, 1L, 1L));
+        User operator = userRepository.save(new User("Operator", "overview-operator@test.com",
+                passwordHash, Role.OPERATOR, 1L, 3L));
+        userRepository.save(new User("Other administrator", "overview-foreign@test.com",
+                passwordHash, Role.ADMIN, 2L, 2L));
+        invitations.save(new UserInvitation(
+                1L, 1L, "overview-expired@test.com", "54238941", "Expired", Role.OPERATOR,
+                "a".repeat(64), Instant.now().minusSeconds(300), administrator.getId()));
+        String token = "Bearer " + login(administrator.getEmail());
+        String invite = """
+                {"fullName":"Invited Supervisor","email":"overview-invite@test.com",
+                 "documentNumber":"54238942","role":"SUPERVISOR","siteId":3}
+                """;
+        JsonNode pending = objectMapper.readTree(mockMvc.perform(post("/api/v1/invitations")
+                        .header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content(invite))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+
+        mockMvc.perform(get("/api/v1/user-administration").param("companyId", "2")
+                        .header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.administratorId").value(administrator.getId()))
+                .andExpect(jsonPath("$.seats.limit").value(3))
+                .andExpect(jsonPath("$.seats.activeUsers").value(2))
+                .andExpect(jsonPath("$.seats.pendingInvitations").value(1))
+                .andExpect(jsonPath("$.seats.available").value(0))
+                .andExpect(jsonPath("$.users.length()").value(2))
+                .andExpect(jsonPath("$.users[1].id").value(operator.getId()))
+                .andExpect(jsonPath("$.users[1].documentNumber").doesNotExist())
+                .andExpect(jsonPath("$.sites.length()").value(2))
+                .andExpect(jsonPath("$.invitations[0].id").value(pending.get("id").asText()))
+                .andExpect(jsonPath("$.invitations[0].role").value("SUPERVISOR"))
+                .andExpect(jsonPath("$.invitations[0].siteId").value(3))
+                .andExpect(jsonPath("$.invitations[0].tokenHash").doesNotExist());
+        mockMvc.perform(get("/api/v1/user-administration")
+                        .header("Authorization", "Bearer " + login(operator.getEmail())))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/invitations").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invite.replace("overview-invite", "overview-excess").replace("54238942", "54238943")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SEAT_LIMIT_REACHED"));
+        mockMvc.perform(delete(
+                        "/api/v1/invitations/{id}", pending.get("id").asText()).header("Authorization", token))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/user-administration").header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.seats.available").value(1))
+                .andExpect(jsonPath("$.invitations").isEmpty());
     }
 
     @Test void administratorInvitesAndUserActivatesExactlyOneAccountWithDniLogin() throws Exception {

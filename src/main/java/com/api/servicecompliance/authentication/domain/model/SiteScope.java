@@ -33,4 +33,8 @@ public class SiteScope {
     public Long getCompanyId() {
         return companyId;
     }
+
+    public String getName() {
+        return name;
+    }
 }
