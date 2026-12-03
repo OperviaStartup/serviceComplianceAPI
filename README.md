@@ -325,6 +325,12 @@ Además, Hibernate valida esquema (`spring.jpa.hibernate.ddl-auto=validate`), po
 - JSON OpenAPI: `http://localhost:8080/api-docs`
 - Swagger UI: `http://localhost:8080/swagger-ui.html`
 
+## Administración de usuarios
+
+`GET /api/v1/user-administration` reúne las cuentas, sedes, invitaciones vigentes y cupos de la empresa del administrador autenticado. Las reservas incluyen invitaciones pendientes que todavía no vencen. Las cuentas suspendidas siguen visibles y dejan de ocupar cupo.
+
+El panel usa `POST /api/v1/invitations` para invitar, `POST /api/v1/invitations/{id}/resend` para reenviar y `DELETE /api/v1/invitations/{id}` para cancelar. Las operaciones de usuario permiten suspender, reactivar y cambiar rol o sede. El backend verifica los cupos al ejecutar cada operación que los necesita.
+
 ## Despliegue con Render
 
 El archivo `render.yaml` permite crear el entorno completo como un Blueprint:

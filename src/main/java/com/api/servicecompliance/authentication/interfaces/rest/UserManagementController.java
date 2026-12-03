@@ -14,6 +14,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -37,6 +38,16 @@ public class UserManagementController {
         this.invitations = invitations;
         this.users = users;
         this.auth = auth;
+    }
+
+    @GetMapping("/user-administration")
+    @PreAuthorize("hasRole('ADMIN')")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(summary = "Consultar usuarios y cupos de la empresa",
+            description = "Incluye sedes, cuentas e invitaciones vigentes. El alcance se obtiene de la sesión.")
+    @ApiResponse(responseCode = "403", description = "Requiere administrador activo")
+    public UserAdministrationService.AdministrationOverview overview(Principal principal) {
+        return users.overview(auth.currentUser(principal.getName()));
     }
 
     @PostMapping("/invitations")
