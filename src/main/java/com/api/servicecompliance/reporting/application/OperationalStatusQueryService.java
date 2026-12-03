@@ -2,6 +2,7 @@ package com.api.servicecompliance.reporting.application;
 
 import com.api.servicecompliance.authentication.domain.model.User;
 import com.api.servicecompliance.obligations.domain.model.Obligation;
+import com.api.servicecompliance.reporting.domain.model.ComplianceReport;
 import com.api.servicecompliance.reporting.domain.model.OperationalObligation;
 import com.api.servicecompliance.reporting.domain.model.OperationalStatus;
 import com.api.servicecompliance.reporting.domain.repository.OperationalStatusProjectionRepository;
@@ -66,6 +67,19 @@ public class OperationalStatusQueryService {
         return new OperationalStatusPage(items, result.counts(), total, nextCursor, hasMore, asOf);
     }
 
+    public ComplianceReportResponse report(Long serviceId, Long siteId, LocalDate fromDate, LocalDate toDate,
+                                           User actor) {
+        requireSupervisor(actor);
+        validateScope(serviceId, siteId, fromDate, toDate, actor);
+        Instant asOf = clock.instant();
+        Long effectiveSite = siteId == null ? actor.getSiteId() : siteId;
+        var filter = new OperationalStatusProjectionRepository.ReportFilter(actor.getCompanyId(), effectiveSite,
+                serviceId, fromDate.atStartOfDay(LIMA).toInstant(), toDate.plusDays(1).atStartOfDay(LIMA).toInstant(),
+                LocalDate.ofInstant(asOf, LIMA));
+        return new ComplianceReportResponse(effectiveSite, serviceId, fromDate, toDate, LIMA.getId(),
+                asOf, projection.report(filter));
+    }
+
     private static void requireSupervisor(User actor) {
         if (actor == null || !actor.isActive() || actor.getRole() != Role.SUPERVISOR)
             throw new AccessDeniedException("Supervisor role required");
@@ -73,13 +87,17 @@ public class OperationalStatusQueryService {
 
     private static void validate(Long serviceId, Long siteId, LocalDate fromDate, LocalDate toDate,
                                  Long operatorId, int limit, User actor) {
-        if (serviceId != null && serviceId < 1) throw validation("serviceId", "debe ser positivo");
+        validateScope(serviceId, siteId, fromDate, toDate, actor);
         if (operatorId != null && operatorId < 1) throw validation("operatorId", "debe ser positivo");
+        if (limit < 1 || limit > 100) throw validation("limit", "debe estar entre 1 y 100");
+    }
+
+    private static void validateScope(Long serviceId, Long siteId, LocalDate fromDate, LocalDate toDate, User actor) {
+        if (serviceId != null && serviceId < 1) throw validation("serviceId", "debe ser positivo");
         if (siteId != null && !siteId.equals(actor.getSiteId()))
             throw new AccessDeniedException("Site is outside supervisor scope");
         if (fromDate != null && toDate != null && fromDate.isAfter(toDate))
             throw validation("fromDate", "debe ser anterior o igual a toDate");
-        if (limit < 1 || limit > 100) throw validation("limit", "debe estar entre 1 y 100");
     }
 
     private static String filterHash(User actor, Long serviceId, Long siteId, LocalDate fromDate,
@@ -127,4 +145,7 @@ public class OperationalStatusQueryService {
                                         Map<OperationalStatus, Long> counts,
                                         long total, String nextCursor, boolean hasMore, Instant asOf) {
     }
+
+    public record ComplianceReportResponse(Long siteId, Long serviceId, LocalDate fromDate, LocalDate toDate,
+                                           String timezone, Instant asOf, ComplianceReport report) {}
 }

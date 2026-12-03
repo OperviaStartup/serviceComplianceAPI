@@ -15,6 +15,8 @@ El flujo de Compliance Management continúa con la
 [registro versionado de resultados](docs/compliance/decision.md). El feedback posterior queda en
 [observaciones del cliente](docs/compliance/client-observations.md) sin reescribir decisiones previas.
 El [timeline del caso](docs/compliance/timeline.md) reúne esas fuentes con paginación estable.
+El [reporte de cumplimiento](docs/reporting/compliance-report.md) consolida resultados,
+excepciones y acciones correctivas por sede, servicio y periodo.
 
 `GET /api/v1/obligations/{id}` también incluye `evidenceRequirements` antes de iniciar: ID real del requisito, tipo PHOTO/QR_CODE/LOCATION/SIGNATURE, obligatoriedad, cantidades mínima/máxima, orden y restricciones. La lista describe requisitos configurados; no inventa capturas ni modifica la asignación, permisos o vencimiento. Permite descargar el detalle necesario para capturar evidencias offline, conservando `photoRequirements` para el formato anterior. No requiere migración de base de datos.
 
