@@ -44,6 +44,10 @@ public class CompanyService {
         return companyId;
     }
 
+    public String getName() {
+        return name;
+    }
+
     public boolean isActive() {
         return active;
     }

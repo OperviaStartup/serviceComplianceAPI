@@ -5,11 +5,11 @@ import com.api.servicecompliance.serviceplanning.domain.model.*;
 import com.api.servicecompliance.serviceplanning.domain.repository.ObligationDefinitionRepository;
 import com.api.servicecompliance.serviceplanning.domain.repository.ServicePlanRepository;
 import com.api.servicecompliance.shared.domain.*;
-import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.*;
 import java.util.*;
@@ -32,6 +32,17 @@ public class ObligationDefinitionService {
         this.plans = plans;
         this.definitions = definitions;
         this.sites = sites;
+    }
+
+    @Transactional(readOnly = true)
+    public List<DefinitionResponse> list(Long planId, User actor) {
+        requireAdministrator(actor);
+        if (plans.findByIdAndCompanyId(planId, actor.getCompanyId()).isEmpty()) {
+            throw new ResourceNotFoundException("Plan de servicio no encontrado");
+        }
+        return definitions.findAllByServicePlanId(planId).stream()
+                .sorted(Comparator.comparing(ObligationDefinition::getId))
+                .map(DefinitionResponse::from).toList();
     }
 
     @Transactional
@@ -66,7 +77,7 @@ public class ObligationDefinitionService {
 
     private ServicePlan editablePlan(Long planId, User actor) {
         requireAdministrator(actor);
-        ServicePlan plan = plans.findByIdAndCompanyId(planId, actor.getCompanyId())
+        ServicePlan plan = plans.lockByIdAndCompanyId(planId, actor.getCompanyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Plan de servicio no encontrado"));
         if (!plan.isDraft()) {
             throw new ApiConflictException("PLAN_NOT_DRAFT", "Solo se pueden modificar planes en borrador",

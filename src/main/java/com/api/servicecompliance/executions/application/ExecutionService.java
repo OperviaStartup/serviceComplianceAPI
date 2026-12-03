@@ -10,6 +10,7 @@ import com.api.servicecompliance.shared.domain.DomainException;
 import com.api.servicecompliance.shared.domain.ResourceNotFoundException;
 import com.api.servicecompliance.shared.domain.ApiConflictException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -17,9 +18,12 @@ import jakarta.validation.constraints.Size;
     private final ExecutionRepository repository;
     private final ObligationRepository obligationRepository;
     public ExecutionService(ExecutionRepository repository, ObligationRepository obligationRepository){this.repository=repository;this.obligationRepository=obligationRepository;}
+    @Transactional
     public Execution register(RegisterExecution request,User actor){
-        var obligation=obligationRepository.findById(request.obligationId()).orElseThrow(()->new DomainException("Obligación no encontrada"));
-        if(actor.getRole()!=Role.OPERATOR || !obligation.getCompanyId().equals(actor.getCompanyId()) || !obligation.getSiteId().equals(actor.getSiteId()) || !obligation.getAssignedOperatorId().equals(actor.getId())) throw new AccessDeniedException("Forbidden");
+        if (actor.getRole() != Role.OPERATOR) throw new AccessDeniedException("Forbidden");
+        var obligation = obligationRepository.lockInScope(request.obligationId(), actor.getCompanyId(), actor.getSiteId())
+                .orElseThrow(() -> new DomainException("Obligación no encontrada"));
+        if (!actor.getId().equals(obligation.getAssignedOperatorId())) throw new AccessDeniedException("Forbidden");
         if (obligation.getStartsAt()!=null) throw new ApiConflictException("EXECUTION_LIFECYCLE_REQUIRED", "Use el flujo de inicio y envío para esta obligación");
         return repository.save(new Execution(request.obligationId(),actor.getId(),request.result(),request.notes()));
     }

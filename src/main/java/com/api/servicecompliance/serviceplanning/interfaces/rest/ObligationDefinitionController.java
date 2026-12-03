@@ -13,6 +13,7 @@ import org.springframework.http.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.security.Principal;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/service-plans/{planId}/obligation-definitions")
@@ -26,6 +27,12 @@ public class ObligationDefinitionController {
     public ObligationDefinitionController(ObligationDefinitionService definitions, AuthService auth) {
         this.definitions = definitions;
         this.auth = auth;
+    }
+
+    @GetMapping
+    @Operation(summary = "Listar las definiciones de un plan de la empresa autenticada")
+    public List<ObligationDefinitionService.DefinitionResponse> list(@PathVariable Long planId, Principal principal) {
+        return definitions.list(planId, auth.currentUser(principal.getName()));
     }
 
     @PostMapping

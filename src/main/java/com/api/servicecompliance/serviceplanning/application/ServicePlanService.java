@@ -83,6 +83,30 @@ public class ServicePlanService {
                 .orElseThrow(() -> new ResourceNotFoundException("Plan de servicio no encontrado"));
     }
 
+    public PlanningOverview overview(User actor) {
+        requireAdministrator(actor);
+        Long companyId = actor.getCompanyId();
+        return new PlanningOverview(
+                companyServices.findByCompanyIdAndActiveTrueOrderByNameAscIdAsc(companyId).stream()
+                        .map(service -> new ServiceOption(service.getId(), service.getName())).toList(),
+                sites.listForCompany(companyId),
+                plans.findByCompanyIdOrderByUpdatedAtDescIdDesc(companyId).stream()
+                        .map(PlanSummary::from).toList());
+    }
+
+    public record PlanningOverview(List<ServiceOption> services, List<SiteAuthorizationPort.SiteOption> sites,
+                                   List<PlanSummary> plans) {}
+
+    public record ServiceOption(Long id, String name) {}
+
+    public record PlanSummary(Long id, Long serviceId, Long siteId, LocalDate startDate, LocalDate endDate,
+                              ServicePlanState state, int businessVersion) {
+        static PlanSummary from(ServicePlan plan) {
+            return new PlanSummary(plan.getId(), plan.getServiceId(), plan.getSiteId(), plan.getStartDate(),
+                    plan.getEndDate(), plan.getState(), plan.getBusinessVersion());
+        }
+    }
+
     private ServicePlanResponse createInTransaction(CreateServicePlanRequest request, String idempotencyKey,
                                                      String requestHash, User actor) {
         Instant now = Instant.now();
