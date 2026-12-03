@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.util.UUID;
 
 @Repository
@@ -97,7 +98,7 @@ public class JdbcNotificationInboxProjectionRepository implements NotificationIn
     private static MapSqlParameterSource parameters(ProjectionFilter filter) {
         return new MapSqlParameterSource().addValue("recipientId", filter.recipientId())
                 .addValue("companyId", filter.companyId()).addValue("siteId", filter.siteId())
-                .addValue("asOf", filter.asOf())
+                .addValue("asOf", Timestamp.from(filter.asOf()))
                 .addValue("types", filter.types().stream().map(Enum::name).toList());
     }
 
@@ -108,7 +109,8 @@ public class JdbcNotificationInboxProjectionRepository implements NotificationIn
 
     private static String cursorPredicate(ProjectionPosition position, MapSqlParameterSource params) {
         if (position == null) return "";
-        params.addValue("cursorOccurredAt", position.occurredAt()).addValue("cursorId", position.id());
+        params.addValue("cursorOccurredAt", Timestamp.from(position.occurredAt()))
+                .addValue("cursorId", position.id());
         return " AND (notification.occurred_at < :cursorOccurredAt OR "
                 + "(notification.occurred_at = :cursorOccurredAt AND notification.id < :cursorId))";
     }
