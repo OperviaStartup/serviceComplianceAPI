@@ -1,6 +1,7 @@
 package com.api.servicecompliance.authentication.application;
 
 import com.api.servicecompliance.authentication.domain.model.InvitationStatus;
+import com.api.servicecompliance.authentication.domain.model.InvitationDeliveryStatus;
 import com.api.servicecompliance.authentication.domain.model.User;
 import com.api.servicecompliance.authentication.domain.repository.CompanySubscriptionRepository;
 import com.api.servicecompliance.authentication.domain.repository.SiteScopeRepository;
@@ -10,9 +11,11 @@ import com.api.servicecompliance.shared.domain.Role;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 
 @Service
 public class UserAdministrationService {
@@ -30,6 +33,34 @@ public class UserAdministrationService {
         this.subscriptions = subscriptions;
         this.sites = sites;
         this.refreshService = refreshService;
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public AdministrationOverview overview(User actor) {
+        requireAdministrator(actor);
+        Long companyId = actor.getCompanyId();
+        List<UserSummary> accounts = users.findByCompanyIdOrderByFullNameAscIdAsc(companyId).stream()
+                .map(user -> new UserSummary(user.getId(), user.getFullName(), user.getEmail(),
+                        user.getRole(), user.getSiteId(), user.isActive()))
+                .toList();
+        List<PendingInvitation> pending = invitations
+                .findByCompanyIdAndStatusAndExpiresAtAfterOrderByCreatedAtDescIdDesc(
+                        companyId, InvitationStatus.PENDING, Instant.now())
+                .stream()
+                .map(invitation -> new PendingInvitation(invitation.getId(), invitation.getFullName(),
+                        invitation.getEmail(), invitation.getRole(), invitation.getSiteId(),
+                        invitation.getDeliveryStatus(), invitation.getExpiresAt()))
+                .toList();
+        List<SiteOption> options = sites.findByCompanyIdOrderByNameAscIdAsc(companyId).stream()
+                .map(site -> new SiteOption(site.getId(), site.getName())).toList();
+        long activeCount = accounts.stream().filter(UserSummary::active).count();
+        var subscription = subscriptions.findById(companyId);
+        SeatUsage capacity = subscription
+                .map(value -> new SeatUsage(true, value.isActive(), value.getSeatLimit(), activeCount,
+                        pending.size(), value.isActive()
+                                ? Math.max(0, value.getSeatLimit() - activeCount - pending.size()) : 0))
+                .orElseGet(() -> new SeatUsage(false, false, 0, activeCount, pending.size(), 0));
+        return new AdministrationOverview(actor.getId(), capacity, options, accounts, pending);
     }
 
     @Transactional
@@ -92,7 +123,9 @@ public class UserAdministrationService {
     }
 
     private void requireAdministrator(User actor) {
-        if (actor.getRole() != Role.ADMIN) throw new AccessDeniedException("Administrator required");
+        if (actor == null || !actor.isActive() || actor.getRole() != Role.ADMIN) {
+            throw new AccessDeniedException("Active administrator required");
+        }
     }
 
     private void requireSameCompany(User actor, User target) {
@@ -100,6 +133,19 @@ public class UserAdministrationService {
             throw new AccessDeniedException("User outside administrator company");
         }
     }
+
+    public record AdministrationOverview(Long administratorId, SeatUsage seats, List<SiteOption> sites,
+                                         List<UserSummary> users, List<PendingInvitation> invitations) {}
+
+    public record SeatUsage(boolean subscribed, boolean activeSubscription, int limit,
+                            long activeUsers, int pendingInvitations, long available) {}
+
+    public record SiteOption(Long id, String name) {}
+
+    public record UserSummary(Long id, String fullName, String email, Role role, Long siteId, boolean active) {}
+
+    public record PendingInvitation(String id, String fullName, String email, Role role, Long siteId,
+                                    InvitationDeliveryStatus deliveryStatus, Instant expiresAt) {}
 
     public record UpdateAccessRequest(@NotNull Role role, @NotNull Long siteId) {
     }

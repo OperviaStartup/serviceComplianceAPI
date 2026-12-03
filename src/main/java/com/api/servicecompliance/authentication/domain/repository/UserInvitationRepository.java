@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 public interface UserInvitationRepository extends JpaRepository<UserInvitation, String> {
@@ -23,6 +24,9 @@ public interface UserInvitationRepository extends JpaRepository<UserInvitation, 
     Optional<UserInvitation> lockById(@Param("id") String id);
 
     long countByCompanyIdAndStatusAndExpiresAtAfter(Long companyId, InvitationStatus status, Instant now);
+
+    List<UserInvitation> findByCompanyIdAndStatusAndExpiresAtAfterOrderByCreatedAtDescIdDesc(
+            Long companyId, InvitationStatus status, Instant now);
 
     boolean existsByCompanyIdAndEmailIgnoreCaseAndStatusAndExpiresAtAfter(
             Long companyId, String email, InvitationStatus status, Instant now);
