@@ -2,6 +2,10 @@
 .gradle
 build
 .idea
+.env
+.env.*
+application-local.properties
 *.iml
+*.log
 e2e-backend.log
 e2e-backend-error.log
