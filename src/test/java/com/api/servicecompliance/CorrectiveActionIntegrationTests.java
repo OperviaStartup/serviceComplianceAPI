@@ -1,6 +1,8 @@
 package com.api.servicecompliance;
 
+import com.api.servicecompliance.authentication.domain.model.SiteScope;
 import com.api.servicecompliance.authentication.domain.model.User;
+import com.api.servicecompliance.authentication.domain.repository.SiteScopeRepository;
 import com.api.servicecompliance.authentication.domain.repository.UserRepository;
 import com.api.servicecompliance.authentication.infrastructure.security.JwtService;
 import com.api.servicecompliance.compliance.application.CorrectiveActionService;
@@ -63,6 +65,7 @@ class CorrectiveActionIntegrationTests {
     @Autowired ComplianceCaseRepository cases;
     @Autowired ExecutionRepository executions;
     @Autowired ObligationRepository obligations;
+    @Autowired SiteScopeRepository sites;
     @Autowired UserRepository users;
     @Autowired PasswordEncoder passwords;
     @Autowired JwtService jwt;
@@ -143,6 +146,40 @@ class CorrectiveActionIntegrationTests {
         assertThat(results.findById(originalResult.getId()).orElseThrow().getOutcome())
                 .isEqualTo(ComplianceOutcome.NON_COMPLIANT);
         assertThat(results.count()).isOne();
+    }
+
+    @Test
+    void complianceReportCountsTheCurrentDecisionOnceDespiteMultipleCorrectiveActions() throws Exception {
+        if (!sites.existsById(1L)) sites.saveAndFlush(new SiteScope(1L, 1L, "Test site"));
+        service.create(complianceCase.getId(), command(operator), supervisor);
+        service.create(complianceCase.getId(), command(operator), supervisor);
+        var reportPath = "/api/v1/operational-obligations/compliance-report";
+        String token = "Bearer " + jwt.createToken(supervisor);
+        mvc.perform(get(reportPath).param("fromDate", "2031-03-04").param("toDate", "2031-03-04")
+                        .header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.report.obligations").value(1))
+                .andExpect(jsonPath("$.report.evaluations.nonCompliant").value(1))
+                .andExpect(jsonPath("$.report.correctiveActions.total").value(2))
+                .andExpect(jsonPath("$.report.correctiveActions.open").value(2))
+                .andExpect(jsonPath("$.report.correctiveActions.overdue").value(0));
+
+        clock.set(NOW.plusSeconds(172_800));
+        complianceCase.appendDecision(clock.instant());
+        cases.saveAndFlush(complianceCase);
+        results.saveAndFlush(new ComplianceResult(
+                complianceCase.getId(), originalResult.getExecutionId(), 2, originalResult.getId(),
+                ComplianceOutcome.COMPLIANT, "execution-v0", 0, null, null, null, null,
+                "Evidence meets the revised evaluation", "Supervisor reconsidered the evidence", null,
+                supervisor.getId(), clock.instant(), List.of(), List.of()));
+        mvc.perform(get(reportPath).param("fromDate", "2031-03-04").param("toDate", "2031-03-04")
+                        .header("Authorization", "Bearer " + jwt.createToken(supervisor)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.report.obligations").value(1))
+                .andExpect(jsonPath("$.report.evaluations.nonCompliant").value(0))
+                .andExpect(jsonPath("$.report.evaluations.compliant").value(1))
+                .andExpect(jsonPath("$.report.evaluations.pending").value(0))
+                .andExpect(jsonPath("$.report.correctiveActions.overdue").value(2));
     }
 
     @Test

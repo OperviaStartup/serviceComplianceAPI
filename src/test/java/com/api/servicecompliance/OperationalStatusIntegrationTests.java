@@ -175,6 +175,50 @@ class OperationalStatusIntegrationTests {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void reportIncludesUnassignedObligationsAndKeepsUnevaluatedSubmissionsPending() throws Exception {
+        if (!sites.existsById(1L)) sites.saveAndFlush(new SiteScope(1L, 1L, "Test site"));
+        LocalDate day = LocalDate.of(2030, 1, 2);
+        Instant dayStart = day.atStartOfDay(ZoneId.of("America/Lima")).toInstant();
+        save(operator, dayStart, dayStart.plusSeconds(3600), State.ASSIGNED);
+        save(operator, AS_OF.minusSeconds(1800), AS_OF.plusSeconds(3600), State.EXCEPTED_SUBMITTED);
+        save(operator, dayStart.minusSeconds(1), dayStart.plusSeconds(3600), State.ASSIGNED);
+        obligations.saveAndFlush(Obligation.configured("Unassigned", "Work", "Site", AS_OF,
+                AS_OF.plusSeconds(3600), 1L, 1L, List.of(), List.of()));
+        if (!sites.existsById(2L)) sites.saveAndFlush(new SiteScope(2L, 1L, "Other site"));
+        User outside = user("Outside", Role.OPERATOR, 2L);
+        save(outside, AS_OF, AS_OF.plusSeconds(3600), State.EXCEPTED_SUBMITTED);
+
+        var report = get("/api/v1/operational-obligations/compliance-report")
+                .param("fromDate", day.toString()).param("toDate", day.toString());
+        mvc.perform(report.header("Authorization", "Bearer " + jwt.createToken(supervisor)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.timezone").value("America/Lima"))
+                .andExpect(jsonPath("$.report.siteName").isNotEmpty())
+                .andExpect(jsonPath("$.report.obligations").value(3))
+                .andExpect(jsonPath("$.report.evaluations.pending").value(1))
+                .andExpect(jsonPath("$.report.evaluations.withoutSubmission").value(2))
+                .andExpect(jsonPath("$.report.evaluations.compliant").value(0))
+                .andExpect(jsonPath("$.report.exceptions.recorded").value(1))
+                .andExpect(jsonPath("$.report.exceptions.affectedObligations").value(1))
+                .andExpect(jsonPath("$.report.services[0].id").value(companyService.getId().intValue()));
+        mvc.perform(get("/api/v1/operational-obligations/compliance-report")
+                        .param("fromDate", day.toString()).param("toDate", day.toString())
+                        .param("serviceId", companyService.getId().toString())
+                        .header("Authorization", "Bearer " + jwt.createToken(supervisor)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.report.obligations").value(2));
+        mvc.perform(get("/api/v1/operational-obligations/compliance-report")
+                        .param("fromDate", day.toString()).param("toDate", day.toString())
+                        .param("siteId", "2")
+                        .header("Authorization", "Bearer " + jwt.createToken(supervisor)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/operational-obligations/compliance-report")
+                        .param("fromDate", day.toString()).param("toDate", day.toString())
+                        .header("Authorization", "Bearer " + jwt.createToken(operator)))
+                .andExpect(status().isForbidden());
+    }
+
     private Obligation save(User assignee, Instant startsAt, Instant dueAt, State state) {
         ObligationDefinition definition = definitions.saveAndFlush(new ObligationDefinition(plan.getId(), 1L,
                 "Operational work", "Work", "Complete", RecurrenceType.DAILY, null, 1, Set.of(),
