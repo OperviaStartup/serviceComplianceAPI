@@ -1,8 +1,9 @@
 # Verificación PostgreSQL y E2E
 
-`.github/workflows/backend-e2e.yml` se ejecuta en pull requests hacia `develop` y en pushes a
-`develop` o `main`. Cada job crea una base PostgreSQL 16 aislada; no usa la base persistente de un
-desarrollador ni credenciales externas.
+`.github/workflows/backend-e2e.yml` se ejecuta en pull requests hacia `develop` o `main` y en pushes
+a `develop` o `main`. Cada job crea una base PostgreSQL 16 aislada; no usa la base persistente de un
+desarrollador ni credenciales externas. De esta forma, el PR de release también debe superar todos
+los gates antes de poder integrarse a `main`.
 
 ## Gates
 
@@ -11,10 +12,11 @@ desarrollador ni credenciales externas.
    sincronización offline, reporting y revisión de cumplimiento.
 2. `postgres-migrations` ejecuta todos los `*MigrationTests` sobre PostgreSQL 16 y Flyway.
    Esto incluye el esquema e invariantes de historial de acciones correctivas.
-3. `postgres-critical-flows` usa una base nueva por job de matriz para assigned-work, operator,
-   offline-sync, reporting, compliance-review, compliance-decision, client-observations,
-   compliance-timeline, supervisor-alerts, corrective-actions y corrective-attention. Esto evita que fixtures
-   históricos de una suite contaminen otra.
+3. `postgres-critical-flows` usa una base nueva por job de matriz para identidad y acceso,
+   planificación, definiciones y asignación de obligaciones, detalles de obligaciones, assigned-work,
+   operator, offline-sync, reporting, compliance-review, compliance-decision, client-observations,
+   compliance-timeline, supervisor-alerts, corrective-actions, corrective-attention, historial y
+   notificaciones del operador. Esto evita que fixtures históricos de una suite contaminen otra.
 4. `api-e2e` ejecuta por separado `*E2ETests` sobre PostgreSQL y un servidor Spring real en puerto aleatorio.
    Este gate hace visible una rotura del happy path HTTP aunque el resto de la regresión también
    tenga fallos.
