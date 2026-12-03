@@ -282,7 +282,7 @@ Ejecución (ejemplo):
 
 ```bash
 docker run --rm \
-  -p 8080:8080 \
+  -p 8080:10000 \
   -e DB_HOST=host.docker.internal \
   -e DB_PORT=5432 \
   -e DB_NAME=service_compliance \
@@ -314,11 +314,12 @@ Además, Hibernate valida esquema (`spring.jpa.hibernate.ddl-auto=validate`), po
 
 ## Despliegue con Render
 
-El archivo `render.yaml` define:
+El archivo `render.yaml` permite crear el entorno completo como un Blueprint:
 
-- Servicio web Docker (`Dockerfile`).
-- Base de datos PostgreSQL con `postgresMajorVersion: 16`.
-- Health check en `/health`.
-- Variables de conexión de base de datos.
-- Generación automática de `JWT_SECRET`.
-- Variables de bootstrap para supervisor.
+- Servicio web Docker con Java 17 y health check en `/health`.
+- PostgreSQL 16 conectado por red privada mediante `fromDatabase`.
+- Migraciones Flyway automáticas al iniciar.
+- `JWT_SECRET` generado por Render y despliegues posteriores solo cuando CI termina correctamente.
+- Solicitud segura de las credenciales externas, sin guardarlas en Git.
+
+Consulta [la guía de despliegue](docs/deployment/render.md) para crear el Blueprint y conocer los únicos valores que debes ingresar.
