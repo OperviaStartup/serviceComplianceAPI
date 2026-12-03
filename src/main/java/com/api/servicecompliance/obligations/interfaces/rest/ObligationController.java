@@ -38,7 +38,7 @@ public class ObligationController {
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('OPERATOR','SUPERVISOR','ADMIN')")
     @Operation(summary = "Consultar detalle de una obligación",
-            description = "Incluye pasos y requisitos fotográficos ordenados. OPERATOR solo consulta sus asignaciones; SUPERVISOR y ADMIN requieren la misma empresa y sede. Los requisitos describen fotos exigidas, no archivos ya subidos.")
+            description = "Incluye pasos, requisitos fotográficos y evidenceRequirements tipados ordenados, con cantidades y restricciones para descargar antes de iniciar. OPERATOR solo consulta sus asignaciones; SUPERVISOR y ADMIN requieren la misma empresa y sede. Los requisitos describen evidencias exigidas, no capturas ya registradas.")
     @ApiResponse(responseCode = "200", description = "Detalle de la obligación")
     @ApiResponse(responseCode = "401", description = "Token inválido o ausente", content = @Content(schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "403", description = "La obligación pertenece a otro operario", content = @Content(schema = @Schema(implementation = ApiError.class)))

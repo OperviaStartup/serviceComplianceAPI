@@ -21,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -53,6 +54,7 @@ class ServicePlanIntegrationTests {
     @Autowired ServicePlanService servicePlans;
     @Autowired RefreshSessionRepository refreshSessions;
     @Autowired RefreshFamilyRepository refreshFamilies;
+    @Autowired JdbcTemplate jdbc;
 
     private User administrator;
     private CompanyService cleaning;
@@ -176,6 +178,7 @@ class ServicePlanIntegrationTests {
     void roleAndTenantBoundariesProtectCreateAndRead() throws Exception {
         User supervisor = users.save(new User("Supervisor", "plan-supervisor@test.com",
                 passwordEncoder.encode("Password123!"), Role.SUPERVISOR, 1L, 1L));
+        ensureCompany(2L, "Foreign company");
         sites.save(new SiteScope(2L, 2L, "Foreign site"));
         CompanyService foreignService = companyServices.save(new CompanyService(2L, "CLEANING", "Cleaning"));
         User foreignAdministrator = users.save(new User("Foreign Administrator", "foreign-plan-admin@test.com",
@@ -245,5 +248,19 @@ class ServicePlanIntegrationTests {
         idempotencyRecords.deleteAll();
         plans.deleteAll();
         companyServices.deleteAll();
+    }
+
+    private void ensureCompany(long companyId, String name) {
+        Integer tables = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.tables WHERE lower(table_name) = 'companies'",
+                Integer.class);
+        if (tables == null || tables == 0) {
+            return;
+        }
+        Integer matches = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM companies WHERE id = ?", Integer.class, companyId);
+        if (matches != null && matches == 0) {
+            jdbc.update("INSERT INTO companies (id, name) VALUES (?, ?)", companyId, name);
+        }
     }
 }

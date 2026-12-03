@@ -6,7 +6,7 @@
 - Context type: `Core Domain`
 - Sprint: `UNASSIGNED`
 - Status: `IN_REVIEW`
-- Assignee: `Codex`
+- Assignee: `Jean-AT`
 - Estimate: `5` points (planning baseline; refine with delivery team)
 
 ## Objective

@@ -4,6 +4,7 @@ import com.api.servicecompliance.authentication.domain.model.User;
 import com.api.servicecompliance.authentication.domain.repository.UserRepository;
 import com.api.servicecompliance.obligations.domain.model.*;
 import com.api.servicecompliance.obligations.domain.repository.ObligationRepository;
+import com.api.servicecompliance.obligations.domain.repository.ObligationAssignmentHistoryRepository;
 import com.api.servicecompliance.shared.domain.FieldValidationException;
 import com.api.servicecompliance.shared.domain.ResourceNotFoundException;
 import com.api.servicecompliance.shared.domain.Role;
@@ -22,11 +23,15 @@ import java.util.List;
 @Service
 public class ObligationService {
     private final ObligationRepository repository;
+    private final ObligationAssignmentHistoryRepository assignmentHistory;
     private final UserRepository users;
     private final Clock clock;
 
-    public ObligationService(ObligationRepository repository, UserRepository users, Clock clock) {
+    public ObligationService(ObligationRepository repository,
+                             ObligationAssignmentHistoryRepository assignmentHistory,
+                             UserRepository users, Clock clock) {
         this.repository = repository;
+        this.assignmentHistory = assignmentHistory;
         this.users = users;
         this.clock = clock;
     }
@@ -65,7 +70,11 @@ public class ObligationService {
                     request.assignedOperatorId(), request.startsAt(), request.dueAt(),
                     actor.getCompanyId(), actor.getSiteId(), steps, photos);
         }
-        return ObligationDetail.from(repository.saveAndFlush(obligation), clock.instant());
+        Instant now = clock.instant();
+        Obligation saved = repository.saveAndFlush(obligation);
+        assignmentHistory.save(new ObligationAssignmentHistory(saved.getId(), null, assignee.getId(),
+                actor.getId(), now, "Initial assignment"));
+        return ObligationDetail.from(saved, now);
     }
 
     @Transactional(readOnly = true)
@@ -141,7 +150,8 @@ public class ObligationService {
     public record ObligationDetail(Long id, Long companyId, Long siteId, String title, String description,
                                    String siteName, Long assignedOperatorId, ObligationStatus status,
                                    Instant dueAt, Instant startsAt, String timezone,
-                                   List<StepResponse> steps, List<PhotoRequirementResponse> photoRequirements) {
+                                   List<StepResponse> steps, List<PhotoRequirementResponse> photoRequirements,
+                                   List<EvidenceRequirementResponse> evidenceRequirements) {
         static ObligationDetail from(Obligation obligation, Instant now) {
             return new ObligationDetail(obligation.getId(), obligation.getCompanyId(), obligation.getSiteId(),
                     obligation.getTitle(), obligation.getDescription(), obligation.getSiteName(),
@@ -150,10 +160,16 @@ public class ObligationService {
                     obligation.getSteps().stream().map(step -> new StepResponse(
                             step.getId(), step.getTitle(), step.getInstructions(), step.getPosition())).toList(),
                     obligation.getPhotoRequirements().stream().map(photo -> new PhotoRequirementResponse(
-                            photo.getId(), photo.getTitle(), photo.getDescription(), photo.getPosition())).toList());
+                            photo.getId(), photo.getTitle(), photo.getDescription(), photo.getPosition())).toList(),
+                    obligation.getEvidenceRequirements().stream().sorted(java.util.Comparator.comparingInt(ObligationEvidenceRequirement::getPosition))
+                            .map(requirement -> new EvidenceRequirementResponse(requirement.getId(), requirement.getEvidenceType().name(),
+                                    requirement.isRequired(), requirement.getMinimumCount(), requirement.getMaximumCount(),
+                                    requirement.getPosition(), requirement.getConstraints())).toList());
         }
     }
 
     public record StepResponse(Long id, String title, String instructions, int position) {}
     public record PhotoRequirementResponse(Long id, String title, String description, int position) {}
+    public record EvidenceRequirementResponse(Long id, String type, boolean required, int minimumCount,
+                                              int maximumCount, int position, java.util.Map<String, String> constraints) {}
 }

@@ -6,7 +6,7 @@
 - Context type: `Supporting`
 - Sprint: `UNASSIGNED`
 - Status: `IN_REVIEW`
-- Assignee: `Codex`
+- Assignee: `Jean-AT`
 - Estimate: `13` points (planning baseline; refine with delivery team)
 
 ## Objective

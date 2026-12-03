@@ -121,6 +121,7 @@ class ObligationDefinitionIntegrationTests {
                 weeklyRequest("Activity", null, EvidenceRequirementType.PHOTO), supervisor))
                 .isInstanceOf(AccessDeniedException.class);
 
+        ensureCompany(2L, "Foreign company");
         sites.save(new SiteScope(2L, 2L, "Foreign site"));
         User foreignAdmin = users.save(new User("Foreign admin", "foreign-definition@test.com",
                 passwordEncoder.encode("Password123!"), Role.ADMIN, 2L, 2L));
@@ -184,5 +185,19 @@ class ObligationDefinitionIntegrationTests {
         idempotency.deleteAll();
         plans.deleteAll();
         companyServices.deleteAll();
+    }
+
+    private void ensureCompany(long companyId, String name) {
+        Integer tables = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.tables WHERE lower(table_name) = 'companies'",
+                Integer.class);
+        if (tables == null || tables == 0) {
+            return;
+        }
+        Integer matches = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM companies WHERE id = ?", Integer.class, companyId);
+        if (matches != null && matches == 0) {
+            jdbc.update("INSERT INTO companies (id, name) VALUES (?, ?)", companyId, name);
+        }
     }
 }

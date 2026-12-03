@@ -2,9 +2,9 @@ name: Backend regression and E2E
 
 on:
   pull_request:
-    branches: [develop]
-  push:
     branches: [develop, main]
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -82,6 +82,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - flow: identity-access
+            test-class: com.api.servicecompliance.ServiceComplianceIntegrationTests
+          - flow: service-plans
+            test-class: com.api.servicecompliance.ServicePlanIntegrationTests
+          - flow: plan-activation
+            test-class: com.api.servicecompliance.ServicePlanActivationIntegrationTests
+          - flow: obligation-definitions
+            test-class: com.api.servicecompliance.ObligationDefinitionIntegrationTests
+          - flow: obligation-assignment
+            test-class: com.api.servicecompliance.ObligationAssignmentIntegrationTests
+          - flow: obligation-details
+            test-class: com.api.servicecompliance.ObligationDetailsIntegrationTests
           - flow: assigned-work
             test-class: com.api.servicecompliance.AssignedObligationIntegrationTests
           - flow: operator
@@ -104,6 +116,10 @@ jobs:
             test-class: com.api.servicecompliance.CorrectiveActionIntegrationTests
           - flow: corrective-attention
             test-class: com.api.servicecompliance.CorrectiveAttentionIntegrationTests
+          - flow: operator-history
+            test-class: com.api.servicecompliance.OperatorHistoryIntegrationTests
+          - flow: operator-notifications
+            test-class: com.api.servicecompliance.OperatorNotificationIntegrationTests
     services:
       postgres:
         image: postgres:16-alpine

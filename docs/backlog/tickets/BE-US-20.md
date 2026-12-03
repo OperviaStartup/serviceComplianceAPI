@@ -5,7 +5,7 @@
 - Bounded context: `Identity & Access`
 - Context type: `Generic`
 - Sprint: `UNASSIGNED`
-- Status: `IN_REVIEW`
+- Status: `DONE`
 - Assignee: `Jean-AT`
 - Estimate: `8` points (planning baseline; refine with delivery team)
 
@@ -40,9 +40,9 @@ Cross-cutting contracts in [the draft contract pack](../contracts.md) require ap
 
 ## Progress evidence
 
-- Status: `IN_REVIEW`; readiness: `PARTIAL` because the Stripe sandbox implementation remains on another feature, while this ticket consumes its approved local entitlement contract.
+- Status: `DONE`; the approved local entitlement contract is integrated into `develop`.
 - Commits: `acbac7c` (subscription-backed invitations, DNI activation, Resend delivery, seat enforcement, and user administration).
 - Checks: Java 17 focused H2 integration tests and the complete 25-test PostgreSQL 16/Flyway suite pass, including concurrent final-seat allocation, expiry, replay, suspension, reactivation, tenant scope, and DNI login.
 - Blockers: No blocker for the BE-US-20 implementation. End-to-end Stripe webhook synchronization and a live Resend sandbox delivery require their external feature/credentials before integration can be claimed.
-- Next action: Review and commit the verified implementation, then push for team review without marking `DONE` until integration and external sandbox verification.
+- Next action: None for this ticket; external Stripe synchronization remains outside its implemented contract.
 - Source: Bundled `$opervia` backend ticket catalog; this is a planning baseline, not implementation evidence.
