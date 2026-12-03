@@ -57,4 +57,22 @@ public class OperationalStatusController {
         return operationalStatus.query(serviceId, siteId, fromDate, toDate, operatorId, statuses,
                 cursor, limit, auth.currentUser(principal.getName()));
     }
+
+    @GetMapping("/compliance-report")
+    @Operation(summary = "Generar el reporte de cumplimiento",
+            description = "Consolida obligaciones, decisiones vigentes, excepciones y acciones correctivas de la sede. "
+                    + "Las fechas son inclusivas en America/Lima. Los envíos sin decisión se informan como pendientes.")
+    @ApiResponse(responseCode = "200", description = "Reporte consolidado")
+    @ApiResponse(responseCode = "400", description = "Periodo o filtros inválidos",
+            content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "403", description = "Rol o sede fuera de alcance",
+            content = @Content(schema = @Schema(implementation = ApiError.class)))
+    public OperationalStatusQueryService.ComplianceReportResponse report(
+            @RequestParam(required = false) Long serviceId,
+            @RequestParam(required = false) Long siteId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
+            Principal principal) {
+        return operationalStatus.report(serviceId, siteId, fromDate, toDate, auth.currentUser(principal.getName()));
+    }
 }
