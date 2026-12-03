@@ -63,6 +63,7 @@ public class CorrectiveAction {
     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
     @JoinColumn(name = "corrective_action_id", nullable = false)
     @OrderBy("actionVersion ASC")
+    @org.hibernate.annotations.BatchSize(size = 100)
     private List<CorrectiveActionEvent> events = new ArrayList<>();
 
     protected CorrectiveAction() {}

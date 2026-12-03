@@ -253,6 +253,17 @@ independiente mediante [backend-e2e.yml](.github/workflows/backend-e2e.yml). Con
 
 El flujo de creación y consulta de acciones correctivas está documentado en
 [Corrective actions](docs/compliance/corrective-actions.md).
+
+El operario también dispone de `GET /api/v1/corrective-actions?cursor=&limit=20`.
+Devuelve `items`, `nextCursor`, `hasMore` y `asOf`, ordenados por ID descendente;
+`limit` admite 1–100. Solo incluye sus asignaciones dentro de su empresa y centro
+actuales, con los mismos campos de detalle y eventos de la consulta individual.
+El cursor está vinculado a esa cuenta y alcance; un cursor ajeno o inválido devuelve
+`400`. La consulta incluye correctivas anteriores a la activación de avisos, sin
+alterar su regla de generación ni las rutas existentes utilizadas por Flutter.
+V29 agrega únicamente el índice de esta consulta. Las transiciones y evidencias
+se siguen registrando mediante los contratos anteriores.
+
 La configuración, deduplicación y recuperación de alertas está documentada en
 [Supervisor alerts](docs/reporting/supervisor-alerts.md).
 
