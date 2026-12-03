@@ -66,6 +66,16 @@ public class CorrectiveActionController {
         return assigned.query(cursor, limit, auth.currentUser(principal.getName()));
     }
 
+    @GetMapping("/compliance-cases/{caseId}/corrective-actions")
+    @PreAuthorize("hasRole('SUPERVISOR')")
+    @Operation(summary = "Listar las acciones correctivas y los responsables elegibles de un caso")
+    @ApiResponse(responseCode = "200", description = "Acciones del caso y operarios elegibles de la sede")
+    @ApiResponse(responseCode = "403", description = "Requiere supervisor activo")
+    @ApiResponse(responseCode = "404", description = "Caso inexistente o fuera del alcance")
+    public CorrectiveActionService.CaseCorrectives listForCase(@PathVariable Long caseId, Principal principal) {
+        return actions.listForCase(caseId, auth.currentUser(principal.getName()));
+    }
+
     @PostMapping("/compliance-cases/{caseId}/corrective-actions")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('SUPERVISOR')")
