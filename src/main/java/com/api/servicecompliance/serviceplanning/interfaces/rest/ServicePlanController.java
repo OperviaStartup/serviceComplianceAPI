@@ -43,6 +43,13 @@ public class ServicePlanController {
         this.activation = activation;
     }
 
+    @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Listar planes, servicios activos y sedes de la empresa autenticada")
+    public ServicePlanService.PlanningOverview overview(Principal principal) {
+        return servicePlans.overview(auth.currentUser(principal.getName()));
+    }
+
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Crear un plan de servicio en borrador",

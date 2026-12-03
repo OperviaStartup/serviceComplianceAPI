@@ -82,7 +82,7 @@ public class ObligationService {
         Obligation obligation = repository.findByIdAndCompanyIdAndSiteId(
                         id, actor.getCompanyId(), actor.getSiteId())
                 .orElseThrow(() -> new ResourceNotFoundException("Obligación no encontrada"));
-        if (actor.getRole() == Role.OPERATOR && !obligation.getAssignedOperatorId().equals(actor.getId())) {
+        if (actor.getRole() == Role.OPERATOR && !actor.getId().equals(obligation.getAssignedOperatorId())) {
             throw new AccessDeniedException("Forbidden");
         }
         return ObligationDetail.from(obligation, clock.instant());
