@@ -7,7 +7,7 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health
-    autoDeployTrigger: commit
+    autoDeployTrigger: checksPass
     envVars:
       - key: DB_HOST
         fromDatabase:
@@ -31,9 +31,23 @@ services:
           property: password
       - key: JWT_SECRET
         generateValue: true
+      - key: JWT_EXPIRATION_MS
+        value: "1800000"
       - key: BOOTSTRAP_SUPERVISOR_EMAIL
         sync: false
       - key: BOOTSTRAP_SUPERVISOR_PASSWORD
+        sync: false
+      - key: APP_INVITATION_BASE_URL
+        value: "opervia://invitations/accept"
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM_EMAIL
+        sync: false
+      - key: FIELD_PHOTO_STORAGE_URL
+        sync: false
+      - key: FIELD_PHOTO_STORAGE_SERVICE_KEY
+        sync: false
+      - key: FIELD_PHOTO_STORAGE_BUCKET
         sync: false
 
 databases:
@@ -42,4 +56,5 @@ databases:
     user: service_user
     plan: free
     region: oregon
-    postgresMajorVersion: 16
+    postgresMajorVersion: "16"
+    ipAllowList: []
