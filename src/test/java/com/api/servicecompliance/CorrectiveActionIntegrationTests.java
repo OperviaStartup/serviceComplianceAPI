@@ -146,6 +146,45 @@ class CorrectiveActionIntegrationTests {
     }
 
     @Test
+    void assignedListIncludesEarlierWorkAndPaginatesWithoutLeakingOwnership() throws Exception {
+        User other = user("Other assignee", Role.OPERATOR);
+        var first = service.create(complianceCase.getId(), command(operator), supervisor);
+        service.create(complianceCase.getId(), command(other), supervisor);
+        var second = service.create(complianceCase.getId(), command(operator), supervisor);
+        // No existe ninguna notificación: el listado depende de la asignación actual.
+        String body = mvc.perform(get("/api/v1/corrective-actions").param("limit", "1")
+                        .header("Authorization", "Bearer " + jwt.createToken(operator)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(second.id()))
+                .andExpect(jsonPath("$.hasMore").value(true))
+                .andReturn().getResponse().getContentAsString();
+        String cursor = json.readTree(body).get("nextCursor").asText();
+        clock.set(NOW.plusSeconds(1));
+        service.create(complianceCase.getId(), command(operator), supervisor);
+        mvc.perform(get("/api/v1/corrective-actions").param("limit", "1").param("cursor", cursor)
+                        .header("Authorization", "Bearer " + jwt.createToken(operator)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value(first.id()))
+                .andExpect(jsonPath("$.hasMore").value(false));
+        mvc.perform(get("/api/v1/corrective-actions").param("cursor", cursor)
+                        .header("Authorization", "Bearer " + jwt.createToken(other)))
+                .andExpect(status().isBadRequest());
+        for (String limit : List.of("0", "101")) {
+            mvc.perform(get("/api/v1/corrective-actions").param("limit", limit)
+                            .header("Authorization", "Bearer " + jwt.createToken(operator)))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(get("/api/v1/corrective-actions").param("cursor", "not-a-cursor")
+                        .header("Authorization", "Bearer " + jwt.createToken(operator)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/corrective-actions")
+                        .header("Authorization", "Bearer " + jwt.createToken(supervisor)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/corrective-actions")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void enforcesLatestResultEligibilityAssigneeAndOperatorOwnership() {
         User otherOperator = user("Other operator", Role.OPERATOR);
         var first = service.create(complianceCase.getId(), command(operator), supervisor);

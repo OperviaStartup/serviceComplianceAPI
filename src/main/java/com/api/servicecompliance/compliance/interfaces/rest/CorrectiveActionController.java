@@ -3,6 +3,7 @@ package com.api.servicecompliance.compliance.interfaces.rest;
 import com.api.servicecompliance.authentication.application.AuthService;
 import com.api.servicecompliance.compliance.application.CorrectiveAttentionService;
 import com.api.servicecompliance.compliance.application.CorrectiveActionService;
+import com.api.servicecompliance.compliance.application.AssignedCorrectiveActionQueryService;
 import com.api.servicecompliance.shared.web.ApiError;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.security.Principal;
@@ -39,12 +41,29 @@ public class CorrectiveActionController {
     private final CorrectiveActionService actions;
     private final CorrectiveAttentionService attention;
     private final AuthService auth;
+    private final AssignedCorrectiveActionQueryService assigned;
 
     public CorrectiveActionController(CorrectiveActionService actions,
-                                      CorrectiveAttentionService attention, AuthService auth) {
+                                      CorrectiveAttentionService attention, AuthService auth,
+                                      AssignedCorrectiveActionQueryService assigned) {
         this.actions = actions;
         this.attention = attention;
         this.auth = auth;
+        this.assigned = assigned;
+    }
+
+    @GetMapping("/corrective-actions")
+    @PreAuthorize("hasRole('OPERATOR')")
+    @Operation(summary = "Listar las acciones correctivas del operario autenticado",
+            description = "Página por ID descendente, limitada a la cuenta, empresa y centro actuales. "
+                    + "Incluye asignaciones anteriores a los avisos; no modifica su estado.")
+    @ApiResponse(responseCode = "200", description = "Correctivas asignadas, cursor y fecha de corte")
+    @ApiResponse(responseCode = "400", description = "Límite o cursor inválido")
+    @ApiResponse(responseCode = "403", description = "Requiere operario activo")
+    public AssignedCorrectiveActionQueryService.AssignedCorrectiveActionPage assigned(
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = "20") int limit, Principal principal) {
+        return assigned.query(cursor, limit, auth.currentUser(principal.getName()));
     }
 
     @PostMapping("/compliance-cases/{caseId}/corrective-actions")
