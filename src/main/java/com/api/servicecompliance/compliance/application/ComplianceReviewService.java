@@ -4,6 +4,7 @@ import com.api.servicecompliance.authentication.domain.model.User;
 import com.api.servicecompliance.authentication.domain.repository.UserRepository;
 import com.api.servicecompliance.compliance.domain.model.ComplianceOutcome;
 import com.api.servicecompliance.compliance.domain.repository.ComplianceCaseRepository;
+import com.api.servicecompliance.compliance.domain.model.ComplianceCase;
 import com.api.servicecompliance.compliance.domain.repository.ComplianceResultRepository;
 import com.api.servicecompliance.executions.domain.model.Evidence;
 import com.api.servicecompliance.executions.domain.model.Execution;
@@ -128,7 +129,8 @@ public class ComplianceReviewService {
                         evidenceByRequirement.getOrDefault(requirement.getId(), List.of())))
                 .toList();
         List<MissingInformation> missing = missingInformation(steps, photoRequirements, evidenceRequirements);
-        DecisionSummary decision = cases.findByObligationId(obligation.getId())
+        var existingCase = cases.findByObligationId(obligation.getId());
+        DecisionSummary decision = existingCase
                 .flatMap(complianceCase -> results.findFirstByComplianceCaseIdOrderByDecisionVersionDesc(
                         complianceCase.getId()))
                 .map(result -> new DecisionSummary(result.getDecisionVersion(), result.getOutcome(),
@@ -152,7 +154,8 @@ public class ComplianceReviewService {
                         item.getReason().name(), item.getDescription(), actors.get(item.getReportedBy()),
                         item.getReportedAt(), item.getOperationId().toString(),
                         evidenceByException.getOrDefault(item.getId(), List.of()))).toList(),
-                missing.isEmpty(), missing, decision == null ? 0 : decision.version(), decision);
+                missing.isEmpty(), missing, existingCase.map(ComplianceCase::getId).orElse(null),
+                decision == null ? 0 : decision.version(), decision);
     }
 
     private Map<Long, Actor> actors(Long companyId, Set<Long> actorIds) {
@@ -220,7 +223,7 @@ public class ComplianceReviewService {
                                    ObligationSnapshot obligation, ExecutionSnapshot execution,
                                    List<EvidenceReview> evidence, List<ExceptionReview> exceptions,
                                    boolean complete, List<MissingInformation> missingInformation,
-                                   long caseVersion, DecisionSummary decision) {}
+                                   Long caseId, long caseVersion, DecisionSummary decision) {}
 
     public record DecisionSummary(long version, ComplianceOutcome outcome, String explanation) {}
 

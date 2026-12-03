@@ -23,6 +23,7 @@ import jakarta.validation.constraints.Size;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.Clock;
@@ -30,6 +31,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Service
 @Validated
@@ -89,6 +91,33 @@ public class CorrectiveActionService {
             throw new AccessDeniedException("Corrective action role required");
         }
         return response(action, clock.instant());
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public CaseCorrectives listForCase(Long caseId, User supervisor) {
+        requireSupervisor(supervisor);
+        Long companyId = supervisor.getCompanyId();
+        Long siteId = supervisor.getSiteId();
+        cases.findByIdAndCompanyIdAndSiteId(caseId, companyId, siteId)
+                .orElseThrow(CorrectiveActionService::notFound);
+        boolean canAssign = results.findFirstByComplianceCaseIdOrderByDecisionVersionDesc(caseId)
+                .map(result -> result.getOutcome() == ComplianceOutcome.NON_COMPLIANT)
+                .orElse(false);
+        List<AssigneeOption> assignees = canAssign
+                ? users.findByCompanyIdAndSiteIdAndRoleAndActiveTrueOrderById(companyId, siteId, Role.OPERATOR)
+                        .stream().map(user -> new AssigneeOption(user.getId(), user.getFullName())).toList()
+                : List.of();
+        Instant now = clock.instant();
+        var stored = actions.findByComplianceCaseIdAndCompanyIdAndSiteIdOrderByIdDesc(caseId, companyId, siteId);
+        var names = users.findAllById(stored.stream().map(CorrectiveAction::getAssigneeId).distinct().toList()).stream()
+                .filter(user -> Objects.equals(user.getCompanyId(), companyId))
+                .collect(Collectors.toMap(User::getId, User::getFullName));
+        List<CorrectiveSummary> items = stored.stream()
+                .map(action -> new CorrectiveSummary(action.getId(), action.getAssigneeId(),
+                        names.get(action.getAssigneeId()), action.getDescription(),
+                        action.getTargetDate(), action.getState(), action.statusAt(now)))
+                .toList();
+        return new CaseCorrectives(caseId, canAssign, assignees, items);
     }
 
     @Transactional
@@ -204,6 +233,14 @@ public class CorrectiveActionService {
     public record TransitionCommand(
             @NotNull @PositiveOrZero Long expectedVersion,
             @NotBlank @Size(max = 2000) String reason) {}
+
+    public record CaseCorrectives(Long caseId, boolean canAssign, List<AssigneeOption> assignees,
+                                  List<CorrectiveSummary> actions) {}
+
+    public record AssigneeOption(Long id, String name) {}
+
+    public record CorrectiveSummary(Long id, Long assigneeId, String assigneeName, String description, LocalDate targetDate,
+                                    CorrectiveActionState state, CorrectiveActionStatus status) {}
 
     public record CorrectiveActionResponse(
             Long id, Long caseId, Long sourceComplianceResultId, Long companyId, Long siteId,

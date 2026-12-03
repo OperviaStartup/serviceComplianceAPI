@@ -179,6 +179,12 @@ class ComplianceDecisionIntegrationTests {
                 .isEqualTo(executionVersion);
         assertThat(evidence.count()).isEqualTo(evidenceCount);
         assertThat(exceptions.count()).isEqualTo(exceptionCount);
+        long caseId = cases.findByObligationId(scenario.execution().getObligationId()).orElseThrow().getId();
+        mvc.perform(get("/api/v1/compliance-reviews/executions/{id}", scenario.execution().getId())
+                        .header("Authorization", "Bearer " + jwt.createToken(supervisor)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.caseId").value(caseId))
+                .andExpect(jsonPath("$.caseVersion").value(1));
     }
 
     @Test

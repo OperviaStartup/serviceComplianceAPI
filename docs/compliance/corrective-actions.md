@@ -7,7 +7,10 @@ is `NON_COMPLIANT`. The assignee must be an active operator in the same company 
 ## Supervisor happy path
 
 1. Authenticate as `SUPERVISOR` and retain the access token.
-2. Obtain the `caseId` from the compliance decision flow.
+2. Obtain the `caseId` from the compliance review or decision response. A review without a case returns a null `caseId`.
+   Request `GET /api/v1/compliance-cases/{caseId}/corrective-actions` to get the case's actions,
+   the eligibility of the current result, and the active operators from the supervisor's site.
+   The list keeps earlier actions visible after a reevaluation. Operator options contain IDs and names.
 3. Create the action:
 
 ```http

@@ -149,6 +149,29 @@ class CorrectiveActionIntegrationTests {
     }
 
     @Test
+    void listsOnlyTheScopedCaseAndEligibleOperators() throws Exception {
+        if (!sites.existsById(2L)) sites.saveAndFlush(new SiteScope(2L, 1L, "Other site"));
+        var outside = users.saveAndFlush(new User("Outside", UUID.randomUUID() + "@example.test",
+                passwords.encode("Password123!"), Role.SUPERVISOR, 1L, 2L));
+        var action = service.create(complianceCase.getId(), command(operator), supervisor);
+        String path = "/api/v1/compliance-cases/{id}/corrective-actions";
+
+        mvc.perform(get(path, complianceCase.getId()).header("Authorization", "Bearer " + jwt.createToken(supervisor)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.caseId").value(complianceCase.getId()))
+                .andExpect(jsonPath("$.canAssign").value(true))
+                .andExpect(jsonPath("$.assignees.length()").value(1))
+                .andExpect(jsonPath("$.assignees[0].id").value(operator.getId()))
+                .andExpect(jsonPath("$.actions[0].id").value(action.id()))
+                .andExpect(jsonPath("$.actions[0].assigneeName").value(operator.getFullName()))
+                .andExpect(jsonPath("$.actions[0].status").value("ASSIGNED"));
+        mvc.perform(get(path, complianceCase.getId()).header("Authorization", "Bearer " + jwt.createToken(outside)))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(path, complianceCase.getId()).header("Authorization", "Bearer " + jwt.createToken(operator)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void complianceReportCountsTheCurrentDecisionOnceDespiteMultipleCorrectiveActions() throws Exception {
         if (!sites.existsById(1L)) sites.saveAndFlush(new SiteScope(1L, 1L, "Test site"));
         service.create(complianceCase.getId(), command(operator), supervisor);
