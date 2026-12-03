@@ -210,6 +210,9 @@ class OperatorNotificationIntegrationTests {
                 supervisor.getId(), NOW.minusSeconds(300));
         action.submitAttention(currentOperator.getId(), "Completed privately", NOW.minusSeconds(250));
         action.returnForCorrection(supervisor.getId(), "Private return reason", NOW.minusSeconds(200));
+        assertThat(action.getEvents())
+                .extracting(event -> event.getActionVersion())
+                .containsExactly(0L, 1L, 2L);
         correctiveActions.saveAndFlush(action);
 
         syncOperations.saveAndFlush(new OfflineSyncOperation(1L, currentOperator.getId(), UUID.randomUUID(),

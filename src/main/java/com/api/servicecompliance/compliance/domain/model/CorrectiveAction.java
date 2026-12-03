@@ -122,7 +122,12 @@ public class CorrectiveAction {
         state = nextState;
         updatedBy = actorId;
         updatedAt = now;
-        events.add(new CorrectiveActionEvent(version + 1, previous, nextState, actorId, reason, now));
+        long nextActionVersion = events.stream()
+                .mapToLong(CorrectiveActionEvent::getActionVersion)
+                .max()
+                .orElse(version) + 1;
+        events.add(new CorrectiveActionEvent(
+                nextActionVersion, previous, nextState, actorId, reason, now));
     }
 
     private void requireState(CorrectiveActionState... allowed) {
