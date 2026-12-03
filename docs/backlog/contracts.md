@@ -257,6 +257,25 @@ The remaining schedule syntax, content allowlist, report performance target, and
     event type, title, and timestamps; evidence content, storage keys, tokens, and exception or
     corrective descriptions are excluded. Affected: `BE-US-16`, `23`.
 18. **Reports.** Define export format, cutoff/timezone, consistent snapshot, asynchronous job retention, download authorization, size limit, and performance target. Affected: `BE-US-15`.
+19. **Notification inbox.** Approved for `BE-US-23`: active `OPERATOR` and `SUPERVISOR`
+    recipients use `GET /api/v1/notifications` with an opaque recipient-, role-, and filter-bound
+    descending keyset cursor. Pages contain at most 100 entries, retain the first page's `asOf`,
+    and return an unread count calculated with the same recipient, type, read-state, and snapshot
+    filters. `PATCH /api/v1/notifications/{id}` accepts the desired read state and idempotently sets
+    or clears the recipient-owned `readAt`; foreign identifiers return `404`.
+
+    Supervisor alerts created by `BE-US-16` remain available through this inbox. Operator entries
+    are recoverable, deduplicated projections of obligation assignment/reassignment, corrective
+    assignment/return, and offline operations that require attention. They are in-app only and are
+    not controlled by supervisor alert rules or email delivery. Projection begins at deployment and
+    never backfills older events.
+
+    Types and reason codes are stable. Synchronization entries expose only the client operation ID,
+    operation type, and sync result code and never masquerade as a Compliance Result. An operator
+    who no longer owns an obligation retains generic historical notification metadata and read
+    state, but the protected resource reference and business details are omitted. Descriptions,
+    corrective reasons, evidence, storage keys, and tokens are never copied into the projection.
+    Affected: `BE-US-23`.
 
 ## Session implementation
 
