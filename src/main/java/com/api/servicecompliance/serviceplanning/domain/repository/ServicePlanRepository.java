@@ -3,6 +3,7 @@ package com.api.servicecompliance.serviceplanning.domain.repository;
 import com.api.servicecompliance.serviceplanning.domain.model.ServicePlan;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.List;
 import java.util.Optional;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -13,6 +14,7 @@ import org.springframework.data.repository.query.Param;
 
 public interface ServicePlanRepository extends JpaRepository<ServicePlan, Long> {
     Optional<ServicePlan> findByIdAndCompanyId(Long id, Long companyId);
+    List<ServicePlan> findByCompanyIdOrderByUpdatedAtDescIdDesc(Long companyId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select plan from ServicePlan plan where plan.id = :id and plan.companyId = :companyId")

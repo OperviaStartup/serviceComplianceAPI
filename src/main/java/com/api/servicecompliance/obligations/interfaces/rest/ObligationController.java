@@ -47,6 +47,14 @@ public class ObligationController {
         return obligations.find(id, auth.currentUser(principal.getName()));
     }
 
+    @GetMapping("/assignments")
+    @PreAuthorize("hasAnyRole('SUPERVISOR','ADMIN')")
+    @Operation(summary = "Consultar obligaciones sin iniciar y operarios habilitados en la sede")
+    public ObligationAssignmentService.AssignmentOverview assignmentOverview(
+            @RequestParam(required = false) Long afterId, Principal principal) {
+        return assignments.overview(afterId, auth.currentUser(principal.getName()));
+    }
+
     @PutMapping("/{id}/assignment")
     @PreAuthorize("hasAnyRole('SUPERVISOR','ADMIN')")
     @Operation(summary = "Asignar o reasignar una obligación no iniciada")

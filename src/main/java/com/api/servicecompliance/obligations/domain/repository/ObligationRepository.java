@@ -18,6 +18,21 @@ public interface ObligationRepository extends JpaRepository<Obligation,Long> {
     List<Obligation> findByAssignedOperatorId(Long operatorId);
     Optional<Obligation> findBySourceDefinitionIdAndOccurrenceDate(Long definitionId, LocalDate occurrenceDate);
     Optional<Obligation> findByIdAndCompanyIdAndSiteId(Long id, Long companyId, Long siteId);
+
+    @Query("""
+            select o from Obligation o
+            where o.companyId = :companyId and o.siteId = :siteId
+              and o.status = com.api.servicecompliance.obligations.domain.model.ObligationStatus.ASSIGNED
+              and (o.startsAt is null or o.dueAt > :now)
+              and o.id > :afterId
+              and not exists (select e.id from Execution e where e.obligationId = o.id)
+            order by o.id
+            """)
+    List<Obligation> findAssignable(Long companyId, Long siteId, Instant now, Long afterId, Pageable page);
+
+    @Query("select (count(e) > 0) from Execution e where e.obligationId = :obligationId")
+    boolean hasExecution(Long obligationId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from Obligation o where o.id = :id and o.companyId = :company and o.siteId = :site")
     Optional<Obligation> lockInScope(@Param("id") Long id, @Param("company") Long company,
