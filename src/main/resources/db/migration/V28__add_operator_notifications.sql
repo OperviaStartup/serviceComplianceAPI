@@ -1,3 +1,4 @@
+-- BE-US-23: recipient-scoped operator notification inbox.
 ALTER TABLE alerts
     ADD COLUMN read_at TIMESTAMP WITH TIME ZONE;
 

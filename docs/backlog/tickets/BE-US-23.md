@@ -48,7 +48,7 @@ Cross-cutting contracts in [the draft contract pack](../contracts.md) require ap
 - Commits: `NONE`
 - Checks: focused operator inbox and supervisor alert integration suites pass; complete H2
   regression passes `154` tests with `17` PostgreSQL-only tests skipped; all `17` PostgreSQL
-  migration tests pass against PostgreSQL 16, including V27 upgrade, checksum, uniqueness, and
+  migration tests pass against PostgreSQL 16, including V28 upgrade, checksum, uniqueness, and
   payload constraints; `git diff --check` passes.
 - Blockers: `NONE_LOCAL`; notification inbox contract approved as decision 19.
 - Next action: Review the verified diff, then commit on request.

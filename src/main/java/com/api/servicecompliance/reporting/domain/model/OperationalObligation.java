@@ -6,5 +6,5 @@ public record OperationalObligation(Long obligationId, Long serviceId, Long site
                                     Long operatorId, String operatorName, String activity,
                                     Instant startsAt, Instant dueAt, String timezone,
                                     Long sourcePlanId, Integer sourcePlanVersion,
-                                    OperationalStatus status, Instant sortAt) {
+                                    OperationalStatus status, Instant sortAt, boolean reviewReady) {
 }

@@ -150,7 +150,8 @@ public class ObligationService {
     public record ObligationDetail(Long id, Long companyId, Long siteId, String title, String description,
                                    String siteName, Long assignedOperatorId, ObligationStatus status,
                                    Instant dueAt, Instant startsAt, String timezone,
-                                   List<StepResponse> steps, List<PhotoRequirementResponse> photoRequirements) {
+                                   List<StepResponse> steps, List<PhotoRequirementResponse> photoRequirements,
+                                   List<EvidenceRequirementResponse> evidenceRequirements) {
         static ObligationDetail from(Obligation obligation, Instant now) {
             return new ObligationDetail(obligation.getId(), obligation.getCompanyId(), obligation.getSiteId(),
                     obligation.getTitle(), obligation.getDescription(), obligation.getSiteName(),
@@ -159,10 +160,16 @@ public class ObligationService {
                     obligation.getSteps().stream().map(step -> new StepResponse(
                             step.getId(), step.getTitle(), step.getInstructions(), step.getPosition())).toList(),
                     obligation.getPhotoRequirements().stream().map(photo -> new PhotoRequirementResponse(
-                            photo.getId(), photo.getTitle(), photo.getDescription(), photo.getPosition())).toList());
+                            photo.getId(), photo.getTitle(), photo.getDescription(), photo.getPosition())).toList(),
+                    obligation.getEvidenceRequirements().stream().sorted(java.util.Comparator.comparingInt(ObligationEvidenceRequirement::getPosition))
+                            .map(requirement -> new EvidenceRequirementResponse(requirement.getId(), requirement.getEvidenceType().name(),
+                                    requirement.isRequired(), requirement.getMinimumCount(), requirement.getMaximumCount(),
+                                    requirement.getPosition(), requirement.getConstraints())).toList());
         }
     }
 
     public record StepResponse(Long id, String title, String instructions, int position) {}
     public record PhotoRequirementResponse(Long id, String title, String description, int position) {}
+    public record EvidenceRequirementResponse(Long id, String type, boolean required, int minimumCount,
+                                              int maximumCount, int position, java.util.Map<String, String> constraints) {}
 }

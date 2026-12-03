@@ -32,7 +32,7 @@ storage keys, and tokens are excluded.
 
 ## Recovery and privacy
 
-The scheduled projector starts at the V27 activation timestamp, reads immutable assignment history,
+The scheduled projector starts at the V28 activation timestamp, reads immutable assignment history,
 corrective lifecycle events, and retained offline operations, and uses recipient/source uniqueness
 to recover safely after retries or concurrent runs. It does not backfill earlier events.
 

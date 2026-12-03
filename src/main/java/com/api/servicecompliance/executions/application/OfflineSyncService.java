@@ -111,8 +111,23 @@ public class OfflineSyncService {
             }
             case ATTACH_EVIDENCE -> {
                 Long executionId=executionId(item,actor);
-                Long requirementId=required(item.evidenceRequirementId(),"evidenceRequirementId");
+                if ((item.photoRequirementId()==null)==(item.evidenceRequirementId()==null))
+                    throw validation("evidenceRequirementId","indique exactamente uno: evidenceRequirementId o photoRequirementId");
                 Long expectedVersion=required(item.expectedVersion(),"expectedVersion");
+                if (item.photoRequirementId()!=null) {
+                    if (item.textValue()!=null || item.latitude()!=null || item.longitude()!=null || item.accuracyMeters()!=null)
+                        throw validation("photoRequirementId","solo admite una fotografía; use evidenceRequirementId para evidencia estructurada o geolocalizada");
+                    MultipartFile file=files.get(required(item.fileKey(),"fileKey"));
+                    if (file==null) throw validation("fileKey","no corresponde a un archivo del batch");
+                    var value=executions.attachPhoto(executionId,item.photoRequirementId(),file,expectedVersion,
+                            required(item.capturedAt(),"capturedAt"),actor);
+                    Long evidenceId=value.photoRequirements().stream()
+                            .filter(photo -> photo.id().equals(item.photoRequirementId()))
+                            .map(FieldExecutionService.PhotoView::evidenceId).filter(Objects::nonNull)
+                            .findFirst().orElseThrow(() -> new IllegalStateException("Photo result unavailable"));
+                    yield synced(item,"EVIDENCE",evidenceId,value.version());
+                }
+                Long requirementId=item.evidenceRequirementId();
                 RequiredEvidenceService.EvidenceView value;
                 if (item.fileKey()!=null) {
                     MultipartFile file=files.get(item.fileKey());
@@ -265,7 +280,7 @@ public class OfflineSyncService {
     private String canonical(SyncItem item, MultipartFile file) {
         List<String> deps=dependencies(item).stream().map(UUID::toString).sorted().toList();
         List<Long> evidenceIds=(item.evidenceIds()==null?List.<Long>of():item.evidenceIds()).stream().sorted().toList();
-        return String.join("|",item.type().name(),String.valueOf(item.obligationId()),
+        String canonical=String.join("|",item.type().name(),String.valueOf(item.obligationId()),
                 String.valueOf(item.executionId()),String.valueOf(item.executionRef()),
                 String.valueOf(item.stepId()),String.valueOf(item.completed()),
                 String.valueOf(item.evidenceRequirementId()),String.valueOf(item.fileKey()),
@@ -273,6 +288,8 @@ public class OfflineSyncService {
                 decimal(item.accuracyMeters()),String.valueOf(item.capturedAt()),
                 String.valueOf(item.reason()),normalize(item.description()),evidenceIds.toString(),
                 deps.toString(),String.valueOf(item.expectedVersion()),normalize(item.notes()),fileHash(file));
+        // Sin el campo nuevo, conservar exactamente las huellas ya persistidas durante los 30 días de replay.
+        return item.photoRequirementId()==null ? canonical : canonical+"|photoRequirementId="+item.photoRequirementId();
     }
 
     private String fileHash(MultipartFile file) {
@@ -319,7 +336,8 @@ public class OfflineSyncService {
                            BigDecimal latitude, BigDecimal longitude, BigDecimal accuracyMeters,
                            Instant capturedAt, ExceptionReason reason, @Size(max=2000) String description,
                            List<@Positive Long> evidenceIds, List<UUID> evidenceRefs,
-                           @PositiveOrZero Long expectedVersion, @Size(max=2000) String notes) {}
+                           @PositiveOrZero Long expectedVersion, @Size(max=2000) String notes,
+                           @Positive Long photoRequirementId) {}
     public record SyncItemResult(UUID clientOperationId, SyncOutcome outcome, String code,
                                  String resourceType, Long resourceId, Long currentVersion) {}
     public record SyncBatchResponse(UUID batchId,List<SyncItemResult> items) {}

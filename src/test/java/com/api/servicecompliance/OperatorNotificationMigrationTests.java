@@ -19,9 +19,9 @@ class OperatorNotificationMigrationTests {
     @Test
     void addsRecipientDeduplicationReadStateAndTypedPayloadConstraints() throws Exception {
         String schema = "operator_notifications_" + UUID.randomUUID().toString().replace("-", "");
-        assertThat(flyway(schema, "26").migrate().migrationsExecuted).isEqualTo(26);
-        assertThat(flyway(schema, "27").migrate().migrationsExecuted).isEqualTo(1);
-        flyway(schema, "27").validate();
+        assertThat(flyway(schema, "27").migrate().migrationsExecuted).isEqualTo(27);
+        assertThat(flyway(schema, "28").migrate().migrationsExecuted).isEqualTo(1);
+        flyway(schema, "28").validate();
 
         try (Connection connection = connection(schema); Statement statement = connection.createStatement()) {
             long operator = user(statement);
